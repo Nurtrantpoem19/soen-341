@@ -5,3 +5,4 @@ node_modules/
 coverage/
 /uploads/
 /test-files/
+.DS_Store
