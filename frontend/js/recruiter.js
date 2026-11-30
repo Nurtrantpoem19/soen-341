@@ -20,11 +20,17 @@ const dialog = document.getElementById("posting-dialog");
 const postingForm = document.getElementById("posting-form");
 const postingError = document.getElementById("posting-error");
 const postingSave = document.getElementById("posting-save");
+const interviewDialog = document.getElementById("interview-dialog");
+const interviewForm = document.getElementById("interview-form");
+const interviewCandidate = document.getElementById("interview-candidate");
+const interviewError = document.getElementById("interview-error");
+const interviewSend = document.getElementById("interview-send");
 
 let postings = [];
 let view = "active";
 let editingId = null;
 let selectedJobId = null;
+let invitingApplicationId = null;
 
 function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -59,7 +65,7 @@ async function api(path, options = {}) {
             body: options.body === undefined ? undefined : JSON.stringify(options.body)
         });
     } catch (error) {
-        throw new Error("Unable to connect to the server. Please try again.");
+        throw new Error("Unable to connect to the server. Please try again.", { cause: error });
     }
     const data = await response.json().catch(function () { return {}; });
     if (response.status === 401) {
@@ -283,10 +289,56 @@ function renderApplication(application) {
 
     const control = element("div", "status-control");
     control.append(label, select, feedback);
-    footer.append(control);
+    const inviteButton = element("button", "link-button", "Invite to interview");
+    inviteButton.type = "button";
+    inviteButton.addEventListener("click", function () {
+        invitingApplicationId = application.id;
+        interviewCandidate.textContent = "For " + name;
+        interviewError.textContent = "";
+        interviewForm.reset();
+        interviewDialog.showModal();
+        document.getElementById("interview-date").focus();
+    });
+    footer.append(control, inviteButton);
     card.append(header, tags, letter, footer);
     return card;
 }
+
+interviewForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    interviewError.textContent = "";
+    const date = interviewForm.elements.date.value;
+    const time = interviewForm.elements.time.value;
+    const localDate = new Date(date + "T" + time);
+    if (!date || !time || Number.isNaN(localDate.getTime()) || localDate <= new Date()) {
+        interviewError.textContent = "Choose a future interview date and time.";
+        return;
+    }
+
+    interviewSend.disabled = true;
+    try {
+        await api("/applications/" + invitingApplicationId + "/interviews", {
+            method: "POST",
+            body: {
+                scheduledAt: localDate.toISOString(),
+                location: interviewForm.elements.location.value,
+                meetingLink: interviewForm.elements.meetingLink.value,
+                message: interviewForm.elements.message.value
+            }
+        });
+        interviewDialog.close();
+        applicationsStatus.hidden = false;
+        applicationsStatus.textContent = "Interview invitation sent to " + interviewCandidate.textContent.replace("For ", "") + ".";
+    } catch (error) {
+        interviewError.textContent = error.message;
+    } finally {
+        interviewSend.disabled = false;
+    }
+});
+
+document.getElementById("interview-cancel").addEventListener("click", function () {
+    interviewDialog.close();
+});
 
 STATUSES.forEach(function (status) { filterStatus.append(new Option(status, status)); });
 filterForm.addEventListener("submit", function (event) {
