@@ -25,7 +25,8 @@ function validateJob(body) {
   const values = {};
   for (const [name, [limit, required]] of Object.entries(jobFields)) {
     const value = body[name] === undefined && !required ? '' : body[name];
-    if (typeof value !== 'string') return null;
+    // PostgreSQL text cannot store NUL; reject it before a write becomes a 500.
+    if (typeof value !== 'string' || value.includes('\u0000')) return null;
     const trimmed = value.trim();
     if ((required && !trimmed) || [...trimmed].length > limit) return null;
     values[name] = trimmed;
@@ -187,6 +188,7 @@ function registerRecruiterRoutes(app, pool, authenticateUser) {
     const fromDate = from === undefined ? undefined : readDate(from);
     const toDate = to === undefined ? undefined : readDate(to, 1);
     if (fromDate === null || toDate === null) return res.status(400).json({ message: 'from and to must be dates in YYYY-MM-DD format.' });
+    if (fromDate && toDate && fromDate >= toDate) return res.status(400).json({ message: 'from must be on or before to.' });
     try {
       const job = await pool.query(`SELECT ${jobColumns} FROM jobs WHERE id=$1 AND recruiter_id=$2`, [id, req.user.id]);
       if (!job.rowCount) return res.status(404).json({ message: 'Job posting not found.' });
