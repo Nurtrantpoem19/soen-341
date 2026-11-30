@@ -461,3 +461,41 @@ When the job seeker clicks Match,
 Then a validation message asks for the full description or a valid file, and no match is saved.
 
 Status: partial. Matching against open CareerConnect postings exists (`routes/job-matches.js`). Pasting text or a URL, the 50-word check and the 10-second target are not implemented or tested.
+
+## Story 22 (Sprint 4, issue to be opened): AI Job Matching Suggestions
+
+Recommends open jobs that fit the job seeker, unlike Story 21, which scores one job they picked. Feature doc: `docs/sprint_4/ai-job-recommendations.md`.
+
+**AT-22.1: Ranked recommendations from resume and profile**
+Given a logged-in job seeker with an uploaded resume and a profile,
+When they choose the resume and click Get AI recommendations on the job search page,
+Then up to five open jobs are listed, best fit first, each with a score from 0 to 100, a reason and the requirements they meet
+And only open jobs they have not applied to were sent to the AI.
+
+**AT-22.2: No invented or unavailable jobs**
+Given the AI answer names a job that does not exist, is closed, or was already applied to,
+When the recommendations are shown,
+Then that job is left out.
+
+**AT-22.3: Saved recommendations come back**
+Given a job seeker got recommendations earlier,
+When they open the job search page again,
+Then the latest recommendations and the resume they used are shown without a new AI call
+And jobs that have closed since are no longer listed.
+
+**AT-22.4: Only your own resume**
+Given a visitor who is not logged in, or a job seeker choosing another user's resume,
+When they request recommendations,
+Then the request is refused (401 or 404) and the AI is not called.
+
+**AT-22.5: AI problems are explained**
+Given the AI is busy, blocks the request, or finds no good fit,
+When the job seeker asks for recommendations,
+Then a clear message explains what happened, nothing broken is saved, and they can try again.
+
+**AT-22.6: Guidance before first use**
+Given a visitor who is not logged in, or a job seeker without a resume,
+When they open the job search page,
+Then the panel asks them to log in, or links to the resume page to upload one.
+
+Status: automated. AT-22.1 to AT-22.5 in `test/job-recommendations.test.js`; AT-22.1, 22.3, 22.5 and 22.6 on the page in `test/job-recommendations-frontend.test.js`.
