@@ -34,6 +34,14 @@ test('readDate accepts only real YYYY-MM-DD dates', () => {
   }
 });
 
+test('Sprint 4: posting validation follows PostgreSQL text and Unicode length limits', () => {
+  for (const field of ['title', 'company', 'location', 'category', 'salary', 'description', 'requirements']) {
+    assert.equal(validateJob({ ...posting, [field]: 'bad\u0000text' }), null, field);
+  }
+  assert.ok(validateJob({ ...posting, title: '😀'.repeat(200) }));
+  assert.equal(validateJob({ ...posting, title: '😀'.repeat(201) }), null);
+});
+
 test('validateInterviewInvitation requires a future zoned time and safe optional details', () => {
   const now = new Date('2026-11-19T15:00:00Z');
   const valid = validateInterviewInvitation({
@@ -86,6 +94,7 @@ test('recruiter dashboard and posting management', async t => {
     const db = newDb({ noAstCoverageCheck: true });
     db.public.registerFunction({ name: 'trim', args: [DataType.text], returns: DataType.text, implementation: value => value.trim() });
     db.public.registerFunction({ name: 'length', args: [DataType.text], returns: DataType.integer, implementation: value => [...value].length });
+    db.public.registerFunction({ name: 'strpos', args: [DataType.text, DataType.text], returns: DataType.integer, implementation: (value, search) => value.indexOf(search) + 1 });
     const { Pool } = db.adapters.createPg();
     pool = new Pool();
   }
@@ -233,6 +242,32 @@ test('recruiter dashboard and posting management', async t => {
     }
     assert.equal((await request('GET', `/api/recruiter/jobs/${otherJobId}/applications`)).status, 404);
     assert.equal((await request('GET', '/api/recruiter/jobs/0/applications')).status, 400);
+  });
+
+  await t.test('Sprint 4: invalid posting edits return 400 and preserve the public listing', async () => {
+    const before = (await request('GET', `/api/jobs/${jobId}`, { as: null })).body.job;
+    for (const body of [{ ...posting, title: 'bad\u0000title' }, { ...posting, requirements: 'bad\u0000requirements' }]) {
+      assert.equal((await request('POST', '/api/recruiter/jobs', { body })).status, 400);
+      assert.equal((await request('PUT', `/api/recruiter/jobs/${jobId}`, { body })).status, 400);
+    }
+    assert.deepEqual((await request('GET', `/api/jobs/${jobId}`, { as: null })).body.job, before);
+    assert.equal((await request('GET', `/api/recruiter/jobs/${jobId}/applications?from=2026-11-10&to=2026-11-01`)).status, 400);
+    assert.equal((await request('GET', `/api/recruiter/jobs/${jobId}/applications?from=2026-11-01&to=2026-11-01`)).status, 200);
+  });
+
+  await t.test('Sprint 4: edited postings stay consistent across public search filters and the dashboard', async () => {
+    const body = { ...posting, title: `Searchable ${marker}`, location: 'Quebec City', category: `S4-${marker}`, requirements: `unique-${marker}` };
+    assert.equal((await request('PUT', `/api/recruiter/jobs/${jobId}`, { body })).status, 200);
+    const query = new URLSearchParams({ q: `unique-${marker}`, location: 'Quebec', category: body.category, type: 'Full-time' });
+    const search = () => request('GET', `/api/jobs?${query}`, { as: null });
+    assert.deepEqual((await search()).body.jobs.map(job => job.id), [jobId]);
+    assert.equal((await request('GET', '/api/recruiter/jobs')).body.jobs.find(job => job.id === jobId).title, body.title);
+    assert.equal((await request('PATCH', `/api/recruiter/jobs/${jobId}/archive`, { body: { archived: true } })).status, 200);
+    assert.deepEqual((await search()).body.jobs, []);
+    assert.equal((await request('PATCH', `/api/recruiter/jobs/${jobId}/archive`, { body: { archived: false } })).status, 200);
+    assert.deepEqual((await search()).body.jobs.map(job => job.id), [jobId]);
+    // Restore the original title expected by later existing acceptance cases.
+    assert.equal((await request('PUT', `/api/recruiter/jobs/${jobId}`, { body: { ...posting, title: `Senior Backend Developer ${marker}` } })).status, 200);
   });
 
   await t.test('acceptance: recruiter sends a real interview invitation to only the candidate', async () => {
