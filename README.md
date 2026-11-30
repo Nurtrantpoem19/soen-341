@@ -38,7 +38,7 @@ CareerConnect brings job searching, resume management, application tracking, rec
 
 - `server.js` — Express application setup and public asset serving.
 - `middleware/` — JWT authentication and token revocation middleware.
-- `routes/` — REST API modules (`auth`, `profile`, `resumes`, `jobs`, `applications`, `application-analytics`, `notifications`, `recruiters`, `resume-feedback`, `job-matches`).
+- `routes/` — REST API modules (`auth`, `profile`, `resumes`, `jobs`, `applications`, `application-analytics`, `notifications`, `recruiters`, `resume-feedback`, `job-matches`, `resume-matching`).
 - `services/` — Business logic services (`notifications`, `resume-feedback`).
 - `db/` — PostgreSQL pool setup and numbered SQL migrations (`001`–`008`).
 - `frontend/` — HTML pages, stylesheets, and client scripts.

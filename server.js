@@ -15,6 +15,7 @@ const { registerRecruiterRoutes } = require('./routes/recruiters');
 const { registerResumeFeedbackRoutes } = require('./routes/resume-feedback');
 const { createResumeFeedbackService } = require('./services/resume-feedback');
 const { registerJobMatchRoutes } = require('./routes/job-matches');
+const { registerResumeMatchingRoutes } = require('./routes/resume-matching');
 
 function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}) {
   const app = express();
@@ -57,6 +58,7 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
   registerRecruiterRoutes(app, pool, authenticateUser);
   registerResumeFeedbackRoutes(app, pool, authenticateUser, resumeFeedback);
   registerJobMatchRoutes(app, pool, authenticateUser, resumeFeedback);
+  registerResumeMatchingRoutes(app, pool, authenticateUser, resumeFeedback);
 
   app.use((error, req, res, _next) => {
     if (error.type === 'entity.parse.failed') {
