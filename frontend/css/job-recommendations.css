@@ -1,0 +1,131 @@
+/* AI job recommendations panel on the job search page (Sprint 4). Builds on auth.css and jobs.css. */
+.recommendations {
+    margin-bottom: 44px;
+    padding-bottom: 34px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.recommendations-intro {
+    margin: -8px 0 20px;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 14px;
+}
+
+.recommendation-form {
+    max-width: none;
+    margin-bottom: 16px;
+}
+
+.recommendation-form[hidden],
+.recommendations .search-status[hidden] {
+    display: none;
+}
+
+.recommendation-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    margin-bottom: 12px;
+}
+
+.recommendation-controls > div {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.recommendation-form select {
+    width: 100%;
+    padding: 12px 5px;
+    color: white;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 0;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.recommendation-form option {
+    color: #35101c;
+    background: #fff;
+}
+
+.recommendation-form .recommendation-button {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 14px 22px;
+}
+
+.recommendation-form .recommendation-button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+    transform: none;
+}
+
+.recommendation-disclosure {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.recommendation-status {
+    margin: 0 0 16px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.recommendation-status:empty {
+    display: none;
+}
+
+.recommendation-status a,
+.recommendations .search-status a {
+    color: #fff;
+    font-weight: 700;
+}
+
+.recommendations .search-status a {
+    color: #7a1f3d;
+}
+
+.recommendation-score {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    color: #7a1f3d;
+    background: #f7e9ed;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.recommendation-score[data-level="high"] {
+    color: #1f5a35;
+    background: #e6f3ea;
+}
+
+.recommendation-reason {
+    margin: 0 0 14px;
+    color: #59414a;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.recommendation-skill {
+    color: #1f5a35;
+    background: #e6f3ea;
+}
+
+@media (max-width: 600px) {
+    .recommendation-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .recommendation-form .recommendation-button {
+        width: 100%;
+    }
+}

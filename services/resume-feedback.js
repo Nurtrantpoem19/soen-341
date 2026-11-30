@@ -143,16 +143,20 @@ function cleanList(value) {
 
 const BLOCKED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'OTHER']);
 
-// Turns a Gemini generateContent response into validated feedback, or throws a FeedbackError.
-function parseFeedback(response, { withJob }) {
+// Shared by every Gemini feature: checks the response was not blocked or cut off, and parses its JSON answer.
+function readResponseJson(response) {
   if (response.promptFeedback?.blockReason) throw new FeedbackError('refused', `Prompt blocked: ${response.promptFeedback.blockReason}`);
   const candidate = response.candidates?.[0];
   if (BLOCKED.has(candidate?.finishReason)) throw new FeedbackError('refused', `Blocked: ${candidate.finishReason}`);
   if (candidate?.finishReason === 'MAX_TOKENS') throw new FeedbackError('incomplete', 'Response hit maxOutputTokens.');
   // Thought parts are the model's reasoning, not the answer.
   const text = (candidate?.content?.parts || []).filter(part => typeof part.text === 'string' && !part.thought).map(part => part.text).join('');
-  let data;
-  try { data = JSON.parse(text); } catch { throw new FeedbackError('invalid_output', 'Response was not JSON.'); }
+  try { return JSON.parse(text); } catch { throw new FeedbackError('invalid_output', 'Response was not JSON.'); }
+}
+
+// Turns a Gemini generateContent response into validated feedback, or throws a FeedbackError.
+function parseFeedback(response, { withJob }) {
+  const data = readResponseJson(response);
   const invalid = () => new FeedbackError('invalid_output', 'Response did not match the feedback schema.');
   if (!data || typeof data !== 'object' || !isScore(data.overallScore) || typeof data.summary !== 'string') throw invalid();
   const feedback = { overallScore: data.overallScore, summary: data.summary.trim().slice(0, MAX_SUMMARY_LENGTH) };
@@ -196,39 +200,59 @@ function defaultClient() {
   });
 }
 
+// Reads an uploaded resume: PDFs are sent to Gemini as they are, DOCX files as extracted text.
+async function loadResume(filePath, mimeType) {
+  const data = await fs.readFile(filePath);
+  if (mimeType === PDF) return { kind: 'pdf', data };
+  if (mimeType === DOCX) {
+    const text = await extractDocxText(data);
+    if (!text) throw new FeedbackError('unreadable', 'DOCX contains no text.');
+    return { kind: 'text', text: text.slice(0, MAX_RESUME_TEXT) };
+  }
+  throw new FeedbackError('unreadable', `Unsupported type ${mimeType}.`);
+}
+
+const modelList = (model, fallbackModel) => (fallbackModel && fallbackModel !== model ? [model, fallbackModel] : [model]);
+
+// Calls Gemini with build(modelName), trying the backup model once if the main one is overloaded or out of quota.
+// Returns { response, model } with the name of the model that answered.
+async function generateWithFallback({ client, models, build, label }) {
+  for (const [index, name] of models.entries()) {
+    try {
+      return { response: await client.models.generateContent(build(name)), model: name };
+    } catch (error) {
+      const hasBackup = index < models.length - 1;
+      if (hasBackup && error instanceof ApiError && RETRY_ON_BACKUP(error.status)) {
+        console.warn(`${label}: ${name} returned ${error.status}, trying ${models[index + 1]}.`);
+        continue;
+      }
+      throw toFeedbackError(error);
+    }
+  }
+  throw new FeedbackError('unavailable', 'No model configured.');
+}
+
 function createResumeFeedbackService({
   client = defaultClient(),
   model = process.env.GEMINI_MODEL || DEFAULT_MODEL,
   fallbackModel = process.env.GEMINI_FALLBACK_MODEL ?? DEFAULT_FALLBACK_MODEL
 } = {}) {
-  const models = fallbackModel && fallbackModel !== model ? [model, fallbackModel] : [model];
+  const models = modelList(model, fallbackModel);
   return {
     async analyze({ filePath, mimeType, job = null, profile = null }) {
       if (!client) throw new FeedbackError('not_configured', 'GEMINI_API_KEY is not set.');
-      const data = await fs.readFile(filePath);
-      let resume;
-      if (mimeType === PDF) resume = { kind: 'pdf', data };
-      else if (mimeType === DOCX) {
-        const text = await extractDocxText(data);
-        if (!text) throw new FeedbackError('unreadable', 'DOCX contains no text.');
-        resume = { kind: 'text', text: text.slice(0, MAX_RESUME_TEXT) };
-      } else throw new FeedbackError('unreadable', `Unsupported type ${mimeType}.`);
-      for (const [index, name] of models.entries()) {
-        let response;
-        try {
-          response = await client.models.generateContent(buildFeedbackRequest({ resume, job, profile, model: name }));
-        } catch (error) {
-          const hasBackup = index < models.length - 1;
-          if (hasBackup && error instanceof ApiError && RETRY_ON_BACKUP(error.status)) {
-            console.warn(`Resume feedback: ${name} returned ${error.status}, trying ${models[index + 1]}.`);
-            continue;
-          }
-          throw toFeedbackError(error);
-        }
-        return { feedback: parseFeedback(response, { withJob: Boolean(job) }), model: response.modelVersion || name };
-      }
+      const resume = await loadResume(filePath, mimeType);
+      const result = await generateWithFallback({
+        client, models, label: 'Resume feedback',
+        build: name => buildFeedbackRequest({ resume, job, profile, model: name })
+      });
+      return { feedback: parseFeedback(result.response, { withJob: Boolean(job) }), model: result.response.modelVersion || result.model };
     }
   };
 }
 
-module.exports = { buildFeedbackRequest, extractDocxText, parseFeedback, createResumeFeedbackService, FeedbackError, FEEDBACK_SCHEMA, SYSTEM_PROMPT };
+module.exports = {
+  buildFeedbackRequest, extractDocxText, parseFeedback, createResumeFeedbackService, FeedbackError, FEEDBACK_SCHEMA, SYSTEM_PROMPT,
+  // Shared with other Gemini features (services/job-recommendations.js).
+  readResponseJson, loadResume, generateWithFallback, modelList, defaultClient, isScore, cleanList, DEFAULT_MODEL, DEFAULT_FALLBACK_MODEL
+};

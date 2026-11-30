@@ -15,6 +15,8 @@ const { registerRecruiterRoutes } = require('./routes/recruiters');
 const { registerResumeFeedbackRoutes } = require('./routes/resume-feedback');
 const { createResumeFeedbackService } = require('./services/resume-feedback');
 const { registerJobMatchRoutes } = require('./routes/job-matches');
+const { registerJobRecommendationRoutes } = require('./routes/job-recommendations');
+const { createJobRecommendationService } = require('./services/job-recommendations');
 
 const APPLICATION_STATUSES = ['Applied', 'Under Review', 'Interview', 'Offered', 'Rejected'];
 const applicationColumns = 'id, user_id AS "userId", job_id AS "jobId", job_title AS "jobTitle", company, cover_letter AS "coverLetter", status, applied_at AS "appliedAt", updated_at AS "updatedAt"';
@@ -29,7 +31,7 @@ function validateApplication(body) {
   return [jobId, coverLetter.trim()];
 }
 
-function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}) {
+function createApp(pool, { resumeFeedback = createResumeFeedbackService(), jobRecommendations = createJobRecommendationService() } = {}) {
   const app = express();
   const authenticateUser = createAuthenticateUser(pool);
 
@@ -69,6 +71,7 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
   registerRecruiterRoutes(app, pool, authenticateUser);
   registerResumeFeedbackRoutes(app, pool, authenticateUser, resumeFeedback);
   registerJobMatchRoutes(app, pool, authenticateUser, resumeFeedback);
+  registerJobRecommendationRoutes(app, pool, authenticateUser, jobRecommendations);
 
   // --- SPRINT 2: JOB APPLICATION SUBMISSION AND TRACKING ---
 

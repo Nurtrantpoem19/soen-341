@@ -7,6 +7,7 @@
     <title>Job Search | CareerConnect</title>
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/jobs.css">
+    <link rel="stylesheet" href="css/job-recommendations.css">
 </head>
 
 <body>
@@ -18,6 +19,34 @@
             <h1>Job search</h1>
             <p class="page-intro">Find opportunities by keyword, location, or category.</p>
         </header>
+
+        <section class="recommendations" id="recommendations" aria-labelledby="recommendations-heading">
+            <div class="results-header">
+                <h2 id="recommendations-heading">Recommended for you</h2>
+            </div>
+            <p class="recommendations-intro">AI picks the open jobs that best fit your resume and profile.</p>
+
+            <p id="recommendation-login" class="search-status" hidden>
+                <a href="login.html">Log in</a> to get AI job recommendations based on your resume.
+            </p>
+
+            <form id="recommendation-form" class="recommendation-form" novalidate hidden>
+                <div class="recommendation-controls">
+                    <div>
+                        <label for="recommendation-resume">Resume</label>
+                        <select id="recommendation-resume" name="resumeId"></select>
+                    </div>
+                    <button type="submit" id="recommendation-button" class="recommendation-button">Get AI recommendations</button>
+                </div>
+                <p class="recommendation-disclosure">
+                    Your resume, profile and the open job postings are sent to Google Gemini. On its free tier Google
+                    may use what is sent to improve its products. AI suggestions can be wrong, so read each posting.
+                </p>
+            </form>
+
+            <p id="recommendation-status" class="recommendation-status" role="status" aria-live="polite"></p>
+            <ul id="recommendation-list" class="job-list recommendation-list"></ul>
+        </section>
 
         <form id="search-form" class="search-form" role="search" novalidate>
             <div>
@@ -85,5 +114,6 @@
     </main>
 
     <script src="js/jobs.js"></script>
+    <script src="js/job-recommendations.js"></script>
 </body>
 </html>
