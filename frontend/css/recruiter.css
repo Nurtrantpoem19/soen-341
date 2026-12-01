@@ -167,6 +167,10 @@
     font-size: 12px;
 }
 
+.posting-form .deadline-timezone-hint {
+    margin: 6px 0 0;
+}
+
 /* Create / edit dialog */
 .posting-dialog {
     width: min(92vw, 640px);

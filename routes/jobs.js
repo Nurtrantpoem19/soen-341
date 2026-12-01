@@ -1,6 +1,6 @@
 // Job search and job listing endpoints (Sprint 2, expanded in Sprint 4). These routes are public and read-only.
 const summaryColumns = 'id, title, company, location, category, employment_type AS "employmentType", salary, description, posted_at AS "postedAt"';
-const detailColumns = `${summaryColumns}, requirements`;
+const detailColumns = `${summaryColumns}, requirements, application_deadline AS "applicationDeadline"`;
 const employmentTypes = ['Full-time', 'Part-time', 'Internship', 'Contract'];
 const SORT_OPTIONS = {
   newest: 'posted_at DESC, id DESC',

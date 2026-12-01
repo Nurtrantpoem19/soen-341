@@ -27,6 +27,12 @@ test('notifications persist, enforce ownership, deduplicate, and share applicati
             returns: DataType.integer,
             implementation: value => [...value].length
         });
+        database.public.registerFunction({
+            name: 'clock_timestamp',
+            args: [],
+            returns: DataType.timestamptz,
+            implementation: () => new Date()
+        });
         const { Pool } = database.adapters.createPg();
         pool = new Pool();
     }

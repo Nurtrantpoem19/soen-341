@@ -16,6 +16,7 @@ const { registerResumeFeedbackRoutes } = require('./routes/resume-feedback');
 const { createResumeFeedbackService } = require('./services/resume-feedback');
 const { registerJobMatchRoutes } = require('./routes/job-matches');
 const { registerResumeMatchingRoutes } = require('./routes/resume-matching');
+const { startNotificationReminderWorker } = require('./services/notification-reminders');
 
 function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}) {
   const app = express();
@@ -96,13 +97,21 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
 
 if (require.main === module) {
   const pool = createPool();
+  const reminderWorker = startNotificationReminderWorker(pool);
   const server = createApp(pool).listen(
     process.env.PORT || 3000,
     '127.0.0.1',
     () => console.log('CareerConnect backend started on localhost.')
   );
+  let shuttingDown = false;
+  async function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    await reminderWorker.stop();
+    server.close(() => pool.end());
+  }
   for (const signal of ['SIGTERM', 'SIGINT']) {
-    process.once(signal, () => server.close(() => pool.end()));
+    process.once(signal, () => { void shutdown(); });
   }
 }
 
