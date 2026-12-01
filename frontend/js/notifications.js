@@ -131,7 +131,7 @@
                     return null;
                 }
                 return `${url.pathname}${url.search}${url.hash}`;
-            } catch (error) {
+            } catch {
                 return null;
             }
         }

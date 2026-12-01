@@ -2,10 +2,15 @@
 
 ## Tool Setup & CI Integration
 
-- **Tool:** ESLint (`eslint` + `@eslint/js` + `globals`) configured via [eslint.config.js](../../eslint.config.js)
-- **Script:** `npm run lint` (`eslint .`)
-- **CI Pipeline:** Integrated into [.github/workflows/database.yml](../../.github/workflows/database.yml) as a dedicated `lint` job that runs automatically on every `push` and `pull_request` alongside the PostgreSQL `test` job.
-- **Rules enabled:** `@eslint/js` recommended ruleset plus `eqeqeq`, `no-var`, `prefer-const`, and `no-unused-vars` (configured with Node.js globals for backend/tests and browser globals for `frontend/js/`).
+| Tool | What it finds | Where it runs | Report |
+| --- | --- | --- | --- |
+| **ESLint** (`eslint`, `@eslint/js`, `globals`), configured in [eslint.config.js](../../eslint.config.js) | Bugs, code smells, maintainability and basic security issues | `npm run lint` locally; `static-analysis` job in [.github/workflows/ci.yml](../../.github/workflows/ci.yml) on every push to `main` and every pull request | `npm run lint:report` writes `reports/eslint-report.json`, `reports/eslint-report.md` and `reports/eslint.sarif`. CI uploads them as the `eslint-report-<commit>` artifact, prints the summary on the run page, and uploads the SARIF file to **Security → Code scanning**, where each finding is linked to the commit that introduced or fixed it. |
+| **GitHub CodeQL** (`security-and-quality` queries) | Vulnerabilities (injection, SSRF, XSS, path traversal) and quality issues | [.github/workflows/codeql.yml](../../.github/workflows/codeql.yml) on pushes and PRs to `main`, and weekly | **Security → Code scanning** |
+| **npm audit** | Known-vulnerable production dependencies | `dependency-audit` job in CI (`--audit-level=high`) | CI log |
+
+The lint job uses `--max-warnings 0`: any error **or warning** fails the build, so new findings cannot be merged.
+
+**Rules enabled:** the `@eslint/js` recommended set plus bug rules (`eqeqeq`, `array-callback-return`, `no-promise-executor-return`, `no-self-compare`, `no-template-curly-in-string`, `no-unmodified-loop-condition`, `no-unreachable-loop`, `no-unused-vars` including unused `catch` bindings), security rules (`no-eval`, `no-implied-eval`, `no-new-func`, `no-throw-literal`, `no-script-url` in the browser), code-smell rules (`no-var`, `prefer-const`, `no-shadow`, `no-else-return`, `no-lonely-if`, `no-useless-concat`, `no-useless-return`, `object-shorthand`, `no-console` in the browser) and maintainability thresholds (`complexity` ≤ 25, `max-depth` ≤ 4, `max-params` ≤ 5, `max-nested-callbacks` ≤ 4).
 
 ---
 
@@ -52,9 +57,38 @@ Initial ESLint run reported **10 real errors** (plus false positives on object r
 
 ---
 
+### 5. Stricter rule set, dead code and test-driven bug fixes (branch `chore/sprint4-quality-tests-ci`)
+
+Turning on the stricter rule set above reported **68 findings** (64 errors, 4 warnings) across 25 files:
+
+| Rule | Findings | Category | Resolution |
+| --- | ---: | --- | --- |
+| `no-unused-vars` (unused `catch (error)` bindings) | 20 | Code smell | Replaced with optional catch binding `catch {` in `frontend/js/home.js`, `job-details.js`, `jobs.js`, `notifications.js`, `profile.js`, `register.js`, `resume-feedback.js`; the backend one disappeared in the refactor below. |
+| `complexity` | 2 | Maintainability | `validateInterviewInvitation` (complexity 28) split into `parseFutureDateTime`, `optionalText` and `isSafeMeetingLink` in `backend/routes/recruiters.js`; `createNotification` (26) now uses `isInternalPath` in `backend/services/notifications.js`. Existing unit tests passed unchanged. |
+| `object-shorthand` | 5 | Code style | `{ email: email }` → `{ email }` in `auth.js`, `register.js`, `recruiter.js`. |
+| `no-shadow` | 2 | Maintainability | Renamed shadowing `client` / `response` variables in two backend tests. |
+| `no-promise-executor-return` | 37 | False positive in tests | All in the `new Promise(resolve => server.close(resolve))` idiom; rule disabled for `tests/**` only. |
+| `no-alert` | 2 | Accepted | `window.confirm` before deleting/replacing a resume is the confirmation dialog required by AT-10.1; rule not enabled. |
+
+Other maintenance in the same branch:
+
+| File | Issue | Category | Fix |
+| --- | --- | --- | --- |
+| `routes/recruiter.js` | 189-line older copy of `routes/recruiters.js` that nothing imported | Dead code / Duplication | Deleted. |
+| `backend/routes/resume-matching.js` | Invalid or private job URLs returned **500** instead of 400, because the status-coded error escaped to the generic error handler; unreachable URLs also returned 500 | Bug (found by the new unit tests) | Outer `catch` now returns the error's own status; fetch failures return 422 with "paste the description instead". |
+| `backend/routes/resume-matching.js` | SSRF filter did not block `0.0.0.0`, link-local `169.254.x.x` (cloud metadata) or IPv6 private ranges | Security vulnerability | Added to the `PRIVATE_HOST` pattern, covered by a test. |
+| `backend/routes/resumes.js` | Downloading a resume whose stored file was deleted returned a generic **500** (AT-9.3) | Bug | Returns 404 "This resume file is no longer available. Please upload it again." |
+| `frontend/js/auth.js` | When the server was unreachable, the login page showed the browser's raw "Failed to fetch" text (AT-3.3) | Bug / UX | Network failures now show "Unable to connect to the server. Please try again." |
+| `frontend/resume.html` | AI feedback was not labelled as AI-assisted suggestions (AT-20.1, AI privacy/limitations) | Requirement gap | Added a disclaimer under the feedback result. |
+| Repository | `.DS_Store` files committed in three folders | Repository hygiene | Removed from git (already in `.gitignore`). |
+
 ## Verification
 
 After applying all fixes:
-- `npm run lint` -> **0 errors, 0 warnings**
-- `npm run test:frontend` -> **7/7 tests passing**
-- `npm test` -> **68/68 tests passing**
+
+- `npm run lint` → **0 errors, 0 warnings** (57 files)
+- `npm run acceptance:check` → every acceptance test traced (70 IDs)
+- `npm test` → all backend and frontend tests passing; `npm run test:coverage` ≈ 92% lines for both `backend/` and `frontend/`
+- `npm audit --omit=dev` → 0 vulnerabilities
+
+Historical tables above keep the file paths from the time of each fix; the backend has since moved to `backend/` and tests to `tests/`.

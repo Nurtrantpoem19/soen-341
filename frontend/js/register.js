@@ -48,8 +48,8 @@ registerForm.addEventListener("submit", async function (event) {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    email: email,
-                    password: password,
+                    email,
+                    password,
                     role: roleSelect.value
                 })
             }
@@ -64,7 +64,7 @@ registerForm.addEventListener("submit", async function (event) {
         }
 
         window.location.href = "login.html";
-    } catch (error) {
+    } catch {
         errorMessage.textContent =
             "Unable to connect to the server. Please try again.";
     } finally {

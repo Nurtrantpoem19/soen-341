@@ -177,7 +177,7 @@ async function loadAccount() {
         const data = await response.json();
         applyRoleLayout(data.user.role, data.user.email);
         return data.user;
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
         return null;
     }
@@ -217,7 +217,7 @@ async function loadProfile() {
 
         profileExists = true;
         fillForm(data.profile);
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
     }
 }
@@ -256,7 +256,7 @@ async function downloadProfileResume(resume, button) {
         window.setTimeout(function () {
             URL.revokeObjectURL(fileUrl);
         }, 1000);
-    } catch (error) {
+    } catch {
         showMessage("Unable to download resume. Please try again.");
     } finally {
         button.textContent = "Download";
@@ -325,7 +325,7 @@ async function loadProfileResumes() {
         status.textContent = resumes.length
             ? ""
             : "You have not uploaded a resume yet.";
-    } catch (error) {
+    } catch {
         status.textContent = "Unable to connect to the server. Please try again.";
     }
 }
@@ -357,7 +357,7 @@ function renderInterviewInvitation(invitation) {
             if (meetingUrl.protocol === "https:" && !meetingUrl.username && !meetingUrl.password) {
                 safeMeetingUrl = meetingUrl.href;
             }
-        } catch (error) {
+        } catch {
             safeMeetingUrl = null;
         }
         if (safeMeetingUrl) {
@@ -410,7 +410,7 @@ async function loadInterviewInvitations() {
         status.textContent = data.invitations.length
             ? ""
             : "You have no interview invitations yet.";
-    } catch (error) {
+    } catch {
         status.textContent = "Unable to connect to the server. Please try again.";
     }
 }
@@ -429,7 +429,7 @@ logoutButton.addEventListener("click", async function () {
                 method: "POST",
                 headers: { Authorization: `Bearer ${token}` }
             });
-        } catch (error) {
+        } catch {
             // Still clear local session if request fails.
         }
     }
@@ -511,7 +511,7 @@ profileForm.addEventListener("submit", async function (event) {
         profileExists = true;
         fillForm(data.profile);
         showMessage("Profile saved successfully.", true);
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
     } finally {
         profileButton.textContent = "Save Profile";

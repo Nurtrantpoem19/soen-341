@@ -2,15 +2,20 @@
   "name": "soen-341",
   "version": "1.0.0",
   "description": "CareerConnect is a web-based job search and application tracking platform for job seekers and recruiters, developed for SOEN 341 Software Process, Fall 2026.",
-  "main": "server.js",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node --env-file=.env server.js",
-    "dev": "node --watch --env-file=.env server.js",
+    "start": "node --env-file=.env backend/server.js",
+    "dev": "node --watch --env-file=.env backend/server.js",
     "start:browser": "bash scripts/start-local.sh",
     "db:migrate": "node --env-file=.env scripts/migrate.js",
-    "lint": "eslint .",
-    "test": "node --test --test-concurrency=1",
-    "test:frontend": "node --test test/analytics-frontend.test.js"
+    "lint": "eslint . --max-warnings 0",
+    "lint:report": "node scripts/lint-report.js",
+    "test": "node --test --test-concurrency=1 \"tests/**/*.test.js\"",
+    "test:backend": "node --test --test-concurrency=1 \"tests/backend/**/*.test.js\"",
+    "test:frontend": "node --test \"tests/frontend/**/*.test.js\"",
+    "test:coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\" && node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"backend/**\" --test-coverage-include=\"frontend/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/**/*.test.js\"",
+    "acceptance:check": "node scripts/check-acceptance-traceability.js",
+    "check": "npm run lint && npm run acceptance:check && npm test"
   },
   "repository": {
     "type": "git",

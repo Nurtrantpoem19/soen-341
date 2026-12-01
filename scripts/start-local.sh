@@ -7,7 +7,7 @@ cd "$ROOT"
 
 FRONTEND_PORT="${FRONTEND_PORT:-5500}"
 BACKEND_URL="${BACKEND_URL:-http://127.0.0.1:3000/api/health}"
-FRONTEND_URL="${FRONTEND_URL:-http://127.0.0.1:${FRONTEND_PORT}/index.html}"
+FRONTEND_URL="${FRONTEND_URL:-http://127.0.0.1:${FRONTEND_PORT}/frontend/index.html}"
 BACKEND_PID=""
 FRONTEND_PID=""
 
@@ -52,7 +52,7 @@ echo "Running database migrations..."
 npm run db:migrate
 
 echo "Starting backend..."
-node --env-file=.env server.js &
+node --env-file=.env backend/server.js &
 BACKEND_PID=$!
 
 echo "Starting frontend..."

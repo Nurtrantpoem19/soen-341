@@ -3,6 +3,7 @@ node_modules/
 .env.*
 !.env.example
 coverage/
+reports/
 /uploads/
 /test-files/
 .DS_Store

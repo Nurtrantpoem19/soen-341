@@ -1,0 +1,176 @@
+# Continuous integration for CareerConnect.
+# Every push to main and every pull request runs static analysis, the acceptance-test traceability
+# check, the frontend unit tests, the backend tests against PostgreSQL 17, and a dependency audit.
+# Coverage reports and static analysis reports are kept as build artifacts for each commit.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Minimum coverage; the build fails if a change lowers coverage below these values.
+  COVERAGE_LINES: 85
+  COVERAGE_BRANCHES: 75
+  COVERAGE_FUNCTIONS: 85
+
+jobs:
+  static-analysis:
+    name: Static analysis (ESLint)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload ESLint findings to GitHub code scanning
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run ESLint and write reports
+        run: npm run lint:report
+      - name: Upload ESLint report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eslint-report-${{ github.sha }}
+          path: reports/
+          if-no-files-found: warn
+      - name: Upload findings to GitHub code scanning
+        # Links every finding to the commit that introduced or fixed it (Security > Code scanning).
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: reports/eslint.sarif
+          category: eslint
+
+  acceptance-traceability:
+    name: Acceptance test traceability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every acceptance test is traced to passing tests
+        run: npm run acceptance:check
+
+  frontend-tests:
+    name: Frontend unit tests (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p coverage
+      - name: Run frontend tests with coverage
+        run: >-
+          node --test
+          --experimental-test-coverage
+          --test-coverage-include="frontend/**"
+          --test-coverage-lines=$COVERAGE_LINES
+          --test-coverage-branches=$COVERAGE_BRANCHES
+          --test-coverage-functions=$COVERAGE_FUNCTIONS
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=coverage/frontend.lcov
+          "tests/frontend/**/*.test.js"
+      - name: Upload frontend coverage
+        if: always() && matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage-${{ github.sha }}
+          path: coverage/frontend.lcov
+          if-no-files-found: warn
+
+  backend-tests:
+    name: Backend tests with PostgreSQL (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: careerconnect
+          POSTGRES_PASSWORD: test_only
+          POSTGRES_DB: careerconnect_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://careerconnect:test_only@localhost:5432/careerconnect_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: mkdir -p coverage
+      - name: Run backend unit, integration and acceptance tests with coverage
+        run: >-
+          node --test --test-concurrency=1
+          --experimental-test-coverage
+          --test-coverage-include="backend/**"
+          --test-coverage-lines=$COVERAGE_LINES
+          --test-coverage-branches=$COVERAGE_BRANCHES
+          --test-coverage-functions=$COVERAGE_FUNCTIONS
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=coverage/backend.lcov
+          "tests/backend/**/*.test.js"
+      - name: Upload backend coverage
+        if: always() && matrix.node == 22
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage-${{ github.sha }}
+          path: coverage/backend.lcov
+          if-no-files-found: warn
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Fail on high or critical vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  ci-success:
+    # Single required status check for branch protection.
+    name: CI passed
+    if: always()
+    needs: [static-analysis, acceptance-traceability, frontend-tests, backend-tests, dependency-audit]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check all jobs succeeded
+        run: |
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "One or more CI jobs failed."
+            exit 1
+          fi
