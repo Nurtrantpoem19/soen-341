@@ -43,6 +43,13 @@ function formatDate(value) {
     return new Date(value).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
 }
 
+function formatLocalDateTimeInput(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 function showPageMessage(message, link) {
     dashboard.hidden = true;
     pageStatus.hidden = false;
@@ -165,6 +172,7 @@ function openPostingDialog(job) {
         ["title", "company", "location", "category", "employmentType", "salary", "description", "requirements"].forEach(function (name) {
             postingForm.elements[name].value = job[name];
         });
+        postingForm.elements.applicationDeadline.value = formatLocalDateTimeInput(job.applicationDeadline);
     }
     dialog.showModal();
 }
@@ -176,6 +184,16 @@ postingForm.addEventListener("submit", async function (event) {
     if (["title", "company", "location", "category", "description"].some(function (name) { return !body[name].trim(); })) {
         postingError.textContent = "Please fill in the title, company, location, category and description.";
         return;
+    }
+    if (body.applicationDeadline) {
+        const deadline = new Date(body.applicationDeadline);
+        if (Number.isNaN(deadline.getTime())) {
+            postingError.textContent = "Choose a valid application deadline.";
+            return;
+        }
+        body.applicationDeadline = deadline.toISOString();
+    } else {
+        body.applicationDeadline = null;
     }
     postingSave.disabled = true;
     try {

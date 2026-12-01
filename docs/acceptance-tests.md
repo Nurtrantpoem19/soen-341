@@ -406,12 +406,38 @@ Given a recruiter sets an application to a status it already has,
 When the change is saved,
 Then no new notification is created.
 
-**AT-19.6: Reminders**
-Given a job seeker has an interview tomorrow or an application deadline coming up,
-When the reminder time is reached,
-Then they receive a reminder notification.
+**AT-19.6: Automatic reminders and interview management**
+Given a job seeker has an upcoming interview or opts in to reminders for an open job with a future application deadline,
+When the interview is within 24 hours or the application deadline is within 24 hours,
+Then the reminder worker generates an appropriate unread notification for the eligible job seeker
+And repeated runs do not create duplicate reminders.
 
-Status: AT-19.1 to AT-19.5 automated in `test/notifications.test.js` and `test/notifications-ui.test.js`. AT-19.6 is not implemented (`deadline_reminder` is reserved).
+Acceptance criteria:
+- Interview reminders apply only to non-rejected applications with persisted invitations scheduled strictly after the current time and no more than 24 hours ahead.
+- Application deadline reminders apply only to active subscriptions for open jobs with future deadlines and candidates who have not already applied.
+- Deadline subscriptions are available only to authenticated job seekers for their own candidate ID.
+- A repeated subscription request is idempotent; cancellation removes the subscription.
+- Ineligible jobs, deadlines, or applications are rejected or reported without creating a subscription or reminder.
+- Reminders use stable dedupe keys and database constraints prevent duplicate notifications under concurrent generation.
+- Notification timestamps and application deadlines are stored in UTC; Eastern Time is used for user-facing interview and deadline display.
+- Past interviews are grouped separately and may be hidden temporarily, without deleting them or changing their stored status.
+- The reminder worker runs every 60 seconds and also performs an initial check when the backend starts.
+- Both reminder types require the backend to remain active.
+
+Status: AT-19.1 to AT-19.5 are automated in `test/notifications.test.js`, `test/notifications-ui.test.js` and `test/recruiter.test.js`. AT-19.6 is implemented and covered by `test/notification-reminders.test.js` and `test/deadline-reminders.test.js`, including reminder windows, eligibility, authorization, cancellation, stable dedupe keys, and concurrent duplicate prevention.
+
+**Sprint 4 verification**
+
+Manual end-to-end testing completed the notification and interview flows, including reminder eligibility and display, deadline subscription and cancellation, and temporary hiding/restoration of past interviews.
+
+- PostgreSQL 17 validation: 85 passed, 0 failed, 0 skipped.
+- Frontend tests: 12/12 passed.
+- ESLint: passed.
+- Security: `cross-spawn` was updated from 7.0.6 to 7.1.2; `npm audit` reports zero vulnerabilities.
+
+Known limitations:
+- Temporary hiding of past interviews resets on refresh; hiding does not delete or permanently archive invitations.
+- Reminders are generated only while the backend is active and the reminder worker is running.
 
 ## Story 20 (#98): AI-Assisted Resume Feedback
 

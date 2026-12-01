@@ -37,8 +37,53 @@ the notification link to that section.
 An application status of `Interview` is separate from an interview
 invitation. Changing the status creates only an `application_status`
 notification; it does not invent a time, location, or meeting link.
-`deadline_reminder` remains a reserved notification type; deadline reminders
-are not implemented.
+
+The server generates `interview_reminder` notifications for persisted
+invitations scheduled strictly after the current time and no more than 24
+hours ahead. It generates `deadline_reminder` notifications only for opted-in
+candidates whose open jobs have a future application deadline no more than 24
+hours ahead. These checks run immediately at backend startup and every 60
+seconds thereafter.
+
+Interview reminders use the user ID from the associated application, skip
+applications with `Rejected` status, and use a stable invitation-and-recipient
+dedupe key. Deadline reminders require a row in
+`deadline_reminder_subscriptions`, skip candidates who have already applied,
+remove subscriptions for jobs after application, and use a stable
+candidate-job-deadline dedupe key. Concurrent reminder runs are protected by
+the existing transaction and notification uniqueness/dedupe behavior.
+
+Database timestamps and application deadlines are stored in UTC. Interview
+and deadline notifications format the user-facing date and time in Eastern
+Time. The reminder worker therefore requires an active backend; notifications
+are not generated while the backend is stopped.
+
+## Deadline reminder subscriptions
+
+Migrations `009_application_deadlines_reminders.sql` and
+`010_application_deadline_subscriptions.sql` add the deadline notification
+type, the `jobs.application_deadline` timestamp, and the
+`deadline_reminder_subscriptions` candidate/job table.
+
+The candidate-facing API supports:
+
+- `GET /api/applications/me/deadline-reminders/:jobId` to view eligibility and
+  the current subscription state.
+- `POST /api/applications/me/deadline-reminders/:jobId` to subscribe.
+- `DELETE /api/applications/me/deadline-reminders/:jobId` to cancel.
+
+All routes require authentication and the `job_seeker` role. Subscription
+ownership comes from the verified token, not a request ID. A job is eligible
+only when it is open, has a future deadline, and the candidate has not applied.
+Archived jobs, expired or missing deadlines, and existing applications are
+ineligible. Repeated POST requests are idempotent, and
+`ON CONFLICT (candidate_id, job_id) DO NOTHING` prevents duplicate subscriptions.
+Submitting an application deletes that candidate's deadline subscription.
+
+The Profile page shows interviews in separate upcoming and past groups.
+Past interviews may be hidden or restored with the temporary hide controls.
+This state is client-side only; refreshing the page resets it, and neither
+the database nor the invitation is deleted or modified.
 
 ## Interview invitations
 
@@ -186,6 +231,9 @@ Use the reusable functions from `services/notifications.js`:
 - `createInterviewInvitationNotification(transactionClient, invitation)`
   creates the candidate's `interview_invitation` notification with a link to
   `/frontend/profile.html#interviews`.
+- `createInterviewReminderNotification(transactionClient, interview)` creates
+  an `interview_reminder` from an interview row whose recipient was selected
+  through its associated application.
 
 Call these with the same checked-out PostgreSQL client as the source action.
 The caller owns `BEGIN`, `COMMIT`, and `ROLLBACK`. Do not send an event before
@@ -201,5 +249,23 @@ must use recruiter-authorized routes that verify ownership of the job. The
 existing applicant-owned status PATCH route must not be used as that
 authorization boundary.
 
-Deadline reminders still require an agreed persisted deadline and recipient
-rule. No interview or deadline details are inferred or invented.
+Deadline reminders use the persisted application deadline and opt-in
+subscription table. Interview reminder dates come only from persisted
+invitations.
+
+## Sprint 4 validation
+
+Manual end-to-end testing completed the reminder and interview flows,
+including interview and deadline generation within 24 hours, subscription
+eligibility and cancellation, Eastern Time display, temporary past-interview
+hiding/restoration, and duplicate prevention.
+
+- PostgreSQL 17: 85 passed, 0 failed, 0 skipped.
+- Frontend tests: 12/12 passed.
+- ESLint: passed.
+- Security: `cross-spawn` was upgraded from 7.0.6 to 7.1.2, and `npm audit`
+  reports zero vulnerabilities.
+
+Known limitations:
+- Temporary past-interview hiding resets on refresh.
+- Reminder notifications require an active backend with the 60-second worker.

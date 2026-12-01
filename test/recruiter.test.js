@@ -16,9 +16,9 @@ const posting = { title: 'Backend Developer', company: 'CareerConnect Labs', loc
 
 // Unit tests: pure helpers, no database.
 test('validateJob trims valid postings and rejects invalid ones', () => {
-  assert.deepEqual(validateJob({ ...posting, title: '  Backend Developer  ' }), ['Backend Developer', 'CareerConnect Labs', 'Montreal, QC', 'Engineering', 'Full-time', '$70,000', 'Build APIs.', 'Node.js\nSQL']);
+  assert.deepEqual(validateJob({ ...posting, title: '  Backend Developer  ' }), ['Backend Developer', 'CareerConnect Labs', 'Montreal, QC', 'Engineering', 'Full-time', '$70,000', 'Build APIs.', 'Node.js\nSQL', null]);
   const { salary, requirements, ...required } = posting;
-  assert.deepEqual(validateJob(required).slice(5), ['', 'Build APIs.', '']);
+  assert.deepEqual(validateJob(required).slice(5), ['', 'Build APIs.', '', null]);
   for (const body of [null, [], 'text', {}, { ...posting, title: '   ' }, { ...posting, title: 123 }, { ...posting, title: 'x'.repeat(201) },
     { ...posting, category: 'x'.repeat(101) }, { ...posting, description: undefined }, { ...posting, description: 'x'.repeat(5001) },
     { ...posting, salary: 'x'.repeat(101) }, { ...posting, requirements: null }, { ...posting, employmentType: 'Volunteer' }, { ...posting, employmentType: undefined }]) {
@@ -86,6 +86,12 @@ test('recruiter dashboard and posting management', async t => {
     const db = newDb({ noAstCoverageCheck: true });
     db.public.registerFunction({ name: 'trim', args: [DataType.text], returns: DataType.text, implementation: value => value.trim() });
     db.public.registerFunction({ name: 'length', args: [DataType.text], returns: DataType.integer, implementation: value => [...value].length });
+    db.public.registerFunction({
+      name: 'clock_timestamp',
+      args: [],
+      returns: DataType.timestamptz,
+      implementation: () => new Date()
+    });
     const { Pool } = db.adapters.createPg();
     pool = new Pool();
   }

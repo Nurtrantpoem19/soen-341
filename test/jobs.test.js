@@ -16,6 +16,12 @@ async function createTestPool() {
   database.public.registerFunction({ name: 'trim', args: [DataType.text], returns: DataType.text, implementation: value => value.trim() });
   database.public.registerFunction({ name: 'length', args: [DataType.text], returns: DataType.integer, implementation: value => [...value].length });
   database.public.registerFunction({ name: 'strpos', args: [DataType.text, DataType.text], returns: DataType.integer, implementation: (text, search) => text.indexOf(search) + 1 });
+  database.public.registerFunction({
+    name: 'clock_timestamp',
+    args: [],
+    returns: DataType.timestamptz,
+    implementation: () => new Date()
+  });
   const { Pool } = database.adapters.createPg();
   return new Pool();
 }

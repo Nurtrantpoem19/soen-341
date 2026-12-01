@@ -42,9 +42,20 @@ const resumesSection = document.getElementById("resumes-section");
 const interviewsSection = document.getElementById("interviews");
 const seekerFooterLink = document.getElementById("seeker-footer-link");
 const recruiterFooterLink = document.getElementById("recruiter-footer-link");
+const upcomingInterviewCount = document.getElementById("upcoming-interview-count");
+const pastInterviewCount = document.getElementById("past-interview-count");
+const upcomingInterviewList = document.getElementById("upcoming-interview-list");
+const pastInterviewList = document.getElementById("past-interview-list");
+const upcomingInterviewsEmpty = document.getElementById("upcoming-interviews-empty");
+const pastInterviewsEmpty = document.getElementById("past-interviews-empty");
+const hideAllPastInterviewsButton = document.getElementById("hide-all-past-interviews");
+const toggleHiddenInterviewsButton = document.getElementById("toggle-hidden-interviews");
 
 let profileExists = false;
 let currentRole = sessionStorage.getItem(ROLE_KEY) === "recruiter" ? "recruiter" : "job_seeker";
+let interviewInvitations = [];
+const hiddenPastInterviews = new Set();
+let showHiddenInterviews = false;
 
 function getToken() {
     return sessionStorage.getItem(TOKEN_KEY);
@@ -330,24 +341,118 @@ async function loadProfileResumes() {
     }
 }
 
-function renderInterviewInvitation(invitation) {
+function createInterviewIcon(pathData) {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("width", "16");
+    icon.setAttribute("height", "16");
+    icon.setAttribute("aria-hidden", "true");
+    icon.setAttribute("focusable", "false");
+
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", pathData);
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.8");
+    path.setAttribute("stroke-linecap", "round");
+    path.setAttribute("stroke-linejoin", "round");
+    icon.append(path);
+    return icon;
+}
+
+function createInterviewDetail(iconPath, text) {
+    const detail = document.createElement("span");
+    detail.className = "interview-detail";
+    detail.append(createInterviewIcon(iconPath));
+
+    const label = document.createElement("span");
+    label.textContent = text;
+    detail.append(label);
+    return detail;
+}
+
+function formatInterviewDate(scheduledAt) {
+    if (Number.isNaN(scheduledAt.getTime())) {
+        return "Date and time unavailable";
+    }
+
+    const date = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/New_York",
+        weekday: "short",
+        month: "long",
+        day: "numeric",
+        year: "numeric"
+    }).format(scheduledAt);
+    const time = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/New_York",
+        hour: "numeric",
+        minute: "2-digit"
+    }).format(scheduledAt);
+    return `${date} at ${time} ET`;
+}
+
+function renderInterviewInvitation(record, isUpcoming) {
+    const { invitation, scheduledAt, key } = record;
     const item = document.createElement("li");
-    item.className = "interview-item";
+    item.className = `interview-item interview-card${isUpcoming ? "" : " past-interview-card"}`;
 
-    const heading = document.createElement("h4");
+    const dateBlock = document.createElement("div");
+    dateBlock.className = "interview-date-block";
+    if (Number.isNaN(scheduledAt.getTime())) {
+        dateBlock.textContent = "Date unavailable";
+    } else {
+        const month = document.createElement("span");
+        month.className = "interview-date-month";
+        month.textContent = new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/New_York",
+            month: "short"
+        }).format(scheduledAt);
+
+        const day = document.createElement("strong");
+        day.className = "interview-date-day";
+        day.textContent = new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/New_York",
+            day: "numeric"
+        }).format(scheduledAt);
+
+        const year = document.createElement("span");
+        year.className = "interview-date-year";
+        year.textContent = new Intl.DateTimeFormat("en-US", {
+            timeZone: "America/New_York",
+            year: "numeric"
+        }).format(scheduledAt);
+        dateBlock.append(month, day, year);
+    }
+
+    const content = document.createElement("div");
+    content.className = "interview-card-content";
+    const headingRow = document.createElement("div");
+    headingRow.className = "interview-card-heading";
+    const heading = document.createElement("h5");
     heading.textContent = `${invitation.jobTitle} at ${invitation.company}`;
-    item.append(heading);
+    headingRow.append(heading);
+    const badge = document.createElement("span");
+    badge.className = `interview-status-badge${isUpcoming ? " upcoming" : " past"}`;
+    badge.textContent = isUpcoming ? "Upcoming" : "Past";
+    headingRow.append(badge);
+    content.append(headingRow);
 
-    const scheduledAt = new Date(invitation.scheduledAt);
     const time = document.createElement("time");
-    time.dateTime = scheduledAt.toISOString();
-    time.textContent = scheduledAt.toLocaleString();
-    item.append(time);
+    time.className = "interview-detail";
+    if (!Number.isNaN(scheduledAt.getTime())) {
+        time.dateTime = scheduledAt.toISOString();
+    }
+    time.append(createInterviewIcon("M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"));
+    const timeLabel = document.createElement("span");
+    timeLabel.textContent = formatInterviewDate(scheduledAt);
+    time.append(timeLabel);
+    content.append(time);
 
     if (invitation.location) {
-        const location = document.createElement("p");
-        location.textContent = `Location: ${invitation.location}`;
-        item.append(location);
+        content.append(createInterviewDetail(
+            "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z M12 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
+            invitation.location
+        ));
     }
 
     if (invitation.meetingLink) {
@@ -362,30 +467,99 @@ function renderInterviewInvitation(invitation) {
         }
         if (safeMeetingUrl) {
             const link = document.createElement("a");
+            link.className = "interview-detail interview-meeting-link";
             link.href = safeMeetingUrl;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            link.textContent = "Join interview";
-            item.append(link);
+            link.append(createInterviewIcon("M14 3h7v7m-1-6-9 9M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"));
+            const linkLabel = document.createElement("span");
+            linkLabel.textContent = "Join interview";
+            link.append(linkLabel);
+            content.append(link);
         } else {
-            const meetingLink = document.createElement("p");
-            meetingLink.textContent = `Meeting link: ${invitation.meetingLink}`;
-            item.append(meetingLink);
+            content.append(createInterviewDetail(
+                "M14 3h7v7m-1-6-9 9M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+                `Meeting link: ${invitation.meetingLink}`
+            ));
         }
     }
 
     if (invitation.message) {
-        const message = document.createElement("p");
-        message.textContent = invitation.message;
-        item.append(message);
+        const message = document.createElement("div");
+        message.className = "interview-message";
+        const messageLabel = document.createElement("span");
+        messageLabel.className = "interview-message-label";
+        messageLabel.textContent = "Recruiter message";
+        const messageText = document.createElement("p");
+        messageText.textContent = invitation.message;
+        message.append(messageLabel, messageText);
+        content.append(message);
     }
 
+    if (!isUpcoming) {
+        const hideButton = document.createElement("button");
+        hideButton.type = "button";
+        hideButton.className = "interview-hide-button";
+        const isHidden = hiddenPastInterviews.has(key);
+        hideButton.textContent = isHidden ? "Restore" : "Hide";
+        hideButton.setAttribute(
+            "aria-label",
+            `${isHidden ? "Restore" : "Hide"} interview: ${invitation.jobTitle} at ${invitation.company}`
+        );
+        hideButton.addEventListener("click", function () {
+            if (isHidden) {
+                hiddenPastInterviews.delete(key);
+            } else {
+                hiddenPastInterviews.add(key);
+            }
+            renderInterviewInvitations();
+        });
+        content.append(hideButton);
+    }
+
+    item.append(dateBlock, content);
     return item;
+}
+
+function renderInterviewInvitations() {
+    const now = Date.now();
+    const upcoming = [];
+    const past = [];
+    interviewInvitations.forEach(function (record) {
+        if (record.scheduledAt.getTime() >= now) {
+            upcoming.push(record);
+        } else {
+            past.push(record);
+        }
+    });
+    upcoming.sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
+    past.sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
+
+    const visiblePast = showHiddenInterviews
+        ? past
+        : past.filter(record => !hiddenPastInterviews.has(record.key));
+    upcomingInterviewCount.textContent = String(upcoming.length);
+    pastInterviewCount.textContent = String(visiblePast.length);
+
+    upcomingInterviewList.replaceChildren(...upcoming.map(record => renderInterviewInvitation(record, true)));
+    pastInterviewList.replaceChildren(...visiblePast.map(record => renderInterviewInvitation(record, false)));
+    upcomingInterviewsEmpty.hidden = upcoming.length > 0;
+    pastInterviewsEmpty.hidden = visiblePast.length > 0;
+    if (!visiblePast.length && hiddenPastInterviews.size && !showHiddenInterviews) {
+        pastInterviewsEmpty.textContent = "All past interviews are hidden.";
+    } else {
+        pastInterviewsEmpty.textContent = "No past interviews.";
+    }
+
+    hideAllPastInterviewsButton.hidden = past.length === 0;
+    toggleHiddenInterviewsButton.hidden = hiddenPastInterviews.size === 0;
+    toggleHiddenInterviewsButton.textContent = showHiddenInterviews
+        ? "Hide hidden interviews"
+        : `Show hidden interviews (${hiddenPastInterviews.size})`;
 }
 
 async function loadInterviewInvitations() {
     const status = document.getElementById("interview-status");
-    const list = document.getElementById("interview-list");
     const token = getToken();
     if (!token) {
         status.textContent = "Please log in to view your interview invitations.";
@@ -406,14 +580,35 @@ async function loadInterviewInvitations() {
             return;
         }
 
-        list.replaceChildren(...data.invitations.map(renderInterviewInvitation));
-        status.textContent = data.invitations.length
+        const invitations = Array.isArray(data.invitations) ? data.invitations : [];
+        interviewInvitations = invitations.map(function (invitation, key) {
+            return { invitation, key, scheduledAt: new Date(invitation.scheduledAt) };
+        });
+        hiddenPastInterviews.clear();
+        showHiddenInterviews = false;
+        renderInterviewInvitations();
+        status.textContent = invitations.length
             ? ""
             : "You have no interview invitations yet.";
     } catch (error) {
         status.textContent = "Unable to connect to the server. Please try again.";
     }
 }
+
+hideAllPastInterviewsButton.addEventListener("click", function () {
+    interviewInvitations.forEach(function (record) {
+        if (!(record.scheduledAt.getTime() >= Date.now())) {
+            hiddenPastInterviews.add(record.key);
+        }
+    });
+    showHiddenInterviews = false;
+    renderInterviewInvitations();
+});
+
+toggleHiddenInterviewsButton.addEventListener("click", function () {
+    showHiddenInterviews = !showHiddenInterviews;
+    renderInterviewInvitations();
+});
 
 [firstNameInput, lastNameInput, companyInput, headlineInput, locationInput].forEach(function (input) {
     input.addEventListener("input", updateSummary);

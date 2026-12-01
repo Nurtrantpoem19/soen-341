@@ -533,6 +533,18 @@ body {
     color: #23613b;
 }
 
+#deadline-reminder-control {
+    margin-bottom: 16px;
+}
+
+#deadline-reminder-control[hidden] {
+    display: none;
+}
+
+#deadline-reminder-button {
+    margin-bottom: 12px;
+}
+
 .primary-button {
     width: 100%;
     padding: 14px 18px;

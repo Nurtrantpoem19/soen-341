@@ -181,7 +181,30 @@
                 <p>Interview schedules shared by recruiters for your applications.</p>
             </div>
             <p id="interview-status" class="preview-feedback" role="status" aria-live="polite">Loading invitations...</p>
-            <ul id="interview-list" class="interview-list"></ul>
+            <div class="interview-overview" aria-label="Interview counts" aria-live="polite" aria-atomic="true">
+                <div class="interview-counter">
+                    <span>Upcoming</span>
+                    <strong id="upcoming-interview-count">0</strong>
+                </div>
+                <div class="interview-counter">
+                    <span>Past</span>
+                    <strong id="past-interview-count">0</strong>
+                </div>
+            </div>
+            <div class="interview-management">
+                <button type="button" id="hide-all-past-interviews" class="secondary-button" hidden>Hide all past interviews</button>
+                <button type="button" id="toggle-hidden-interviews" class="secondary-button" hidden>Show hidden interviews</button>
+            </div>
+            <section class="interview-group" aria-labelledby="upcoming-interviews-heading">
+                <h4 id="upcoming-interviews-heading">Upcoming interviews</h4>
+                <p id="upcoming-interviews-empty" class="interview-empty">No upcoming interviews.</p>
+                <ul id="upcoming-interview-list" class="interview-list"></ul>
+            </section>
+            <section class="interview-group past-interview-group" aria-labelledby="past-interviews-heading">
+                <h4 id="past-interviews-heading">Past interviews</h4>
+                <p id="past-interviews-empty" class="interview-empty">No past interviews.</p>
+                <ul id="past-interview-list" class="interview-list"></ul>
+            </section>
         </section>
 
         <p id="seeker-footer-link">

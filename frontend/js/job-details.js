@@ -11,6 +11,10 @@ const recruiterNotice = document.getElementById("recruiter-view-notice");
 const loginHint = document.getElementById("login-hint");
 const applyButton = document.getElementById("apply-button");
 const applyStatus = document.getElementById("apply-status");
+const deadlineReminderControl = document.getElementById("deadline-reminder-control");
+const deadlineReminderStatus = document.getElementById("deadline-reminder-status");
+const deadlineReminderLogin = document.getElementById("deadline-reminder-login");
+const deadlineReminderButton = document.getElementById("deadline-reminder-button");
 const requirementsSection = document.getElementById("requirements-section");
 const requirementsList = document.getElementById("job-requirements");
 const matchForm = document.getElementById("match-form");
@@ -24,6 +28,7 @@ const matchedSkills = document.getElementById("matched-skills");
 const missingSkills = document.getElementById("missing-skills");
 
 let currentJob = null;
+let deadlineReminderSubscribed = false;
 
 function getToken() {
     return sessionStorage.getItem(TOKEN_KEY);
@@ -117,6 +122,25 @@ function renderJob(job) {
     setText("job-salary", job.salary || "Not specified");
     setText("job-posted", formatDate(job.postedAt));
     setText("job-description", job.description);
+    const deadlineFact = document.getElementById("application-deadline-fact");
+    const deadlineText = document.getElementById("application-deadline");
+    if (job.applicationDeadline) {
+        const deadlineDate = new Date(job.applicationDeadline);
+        const localTime = deadlineDate.toLocaleString(undefined, {
+            dateStyle: "long",
+            timeStyle: "short"
+        });
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        deadlineText.textContent = `${localTime} (${timeZone})`;
+        deadlineFact.hidden = false;
+        if (deadlineDate <= new Date()) {
+            showApplyStatus("The application deadline has passed.");
+            applyButton.disabled = true;
+        }
+    } else {
+        deadlineText.textContent = "No application deadline set.";
+        deadlineFact.hidden = false;
+    }
 
     const requirements = job.requirements
         .split("\n")
@@ -135,6 +159,66 @@ function renderJob(job) {
 
     if (!syncRoleView()) {
         loadMatchData(job.id);
+        void loadDeadlineReminderState(job);
+    }
+}
+
+function setDeadlineReminderStatus(message, state = "error") {
+    deadlineReminderStatus.textContent = message;
+    deadlineReminderStatus.dataset.state = state;
+}
+
+async function loadDeadlineReminderState(job, message = "") {
+    deadlineReminderControl.hidden = true;
+    deadlineReminderLogin.hidden = true;
+    deadlineReminderButton.hidden = true;
+    if (!job.applicationDeadline) return;
+
+    const deadline = new Date(job.applicationDeadline);
+    const hasFutureDeadline = deadline > new Date();
+    if (!getToken()) {
+        if (hasFutureDeadline) {
+            deadlineReminderControl.hidden = false;
+            deadlineReminderLogin.hidden = false;
+            setDeadlineReminderStatus("Sign in as a job seeker to opt in to a deadline reminder.");
+        }
+        return;
+    }
+
+    deadlineReminderControl.hidden = false;
+    try {
+        const response = await fetch(
+            `http://localhost:3000/api/applications/me/deadline-reminders/${encodeURIComponent(job.id)}`,
+            { headers: { Authorization: `Bearer ${getToken()}` } }
+        );
+        const data = await response.json();
+        if (response.status === 401) {
+            clearSession();
+            deadlineReminderLogin.hidden = false;
+            setDeadlineReminderStatus("Your session has expired. Please log in again.");
+            return;
+        }
+        if (!response.ok) {
+            setDeadlineReminderStatus(data.message || "Unable to load your deadline reminder.");
+            return;
+        }
+
+        deadlineReminderSubscribed = data.subscribed;
+        if (data.subscribed || data.eligible) {
+            deadlineReminderButton.hidden = false;
+            deadlineReminderButton.textContent = data.subscribed
+                ? "Cancel deadline reminder"
+                : "Remind me before the deadline";
+        }
+        if (message) {
+            setDeadlineReminderStatus(message, "success");
+        } else if (!data.eligible && data.reason) {
+            setDeadlineReminderStatus(data.reason);
+        } else {
+            setDeadlineReminderStatus("");
+        }
+    } catch (error) {
+        setDeadlineReminderStatus("Unable to connect to the server. Please try again.");
     }
 }
 
@@ -318,11 +402,40 @@ applyButton.addEventListener("click", async function () {
             company: currentJob.company
         });
         showApplyStatus("Your application was submitted successfully.", "success");
+        await loadDeadlineReminderState(currentJob);
     } catch (error) {
         showApplyStatus(error.message || "Your application could not be submitted. Please try again.");
     } finally {
         applyButton.disabled = false;
         applyButton.textContent = "Apply for this job";
+    }
+});
+
+deadlineReminderButton.addEventListener("click", async function () {
+    if (!currentJob) return;
+    deadlineReminderButton.disabled = true;
+    try {
+        const method = deadlineReminderSubscribed ? "DELETE" : "POST";
+        const response = await fetch(
+            `http://localhost:3000/api/applications/me/deadline-reminders/${encodeURIComponent(currentJob.id)}`,
+            {
+                method,
+                headers: { Authorization: `Bearer ${getToken()}` }
+            }
+        );
+        const data = await response.json();
+        if (response.status === 401) {
+            clearSession();
+            deadlineReminderLogin.hidden = false;
+            throw new Error("Your session has expired. Please log in again.");
+        }
+        if (!response.ok) throw new Error(data.message || "Unable to update your deadline reminder.");
+
+        await loadDeadlineReminderState(currentJob, data.message);
+    } catch (error) {
+        setDeadlineReminderStatus(error.message || "Unable to update your deadline reminder.");
+    } finally {
+        deadlineReminderButton.disabled = false;
     }
 });
 
