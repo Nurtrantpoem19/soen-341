@@ -621,13 +621,15 @@ test('database migrations, constraints and API persistence', async t => {
   assert.equal(myApps.body.applications.length, 1);
   assert.equal(myApps.body.applications[0].jobTitle, 'Backend Developer Intern');
 
-  assert.equal((await request(`/api/applications/${appId}/status`, 'PATCH', { status: 'InvalidStatus' }, freshToken)).status, 400);
-  const updatedApp = await request(`/api/applications/${appId}/status`, 'PATCH', { status: 'Interview' }, freshToken);
-  assert.equal(updatedApp.status, 200);
-  assert.equal(updatedApp.body.application.status, 'Interview');
-
-  assert.equal((await request('/api/applications/me?status=Interview', 'GET', undefined, freshToken)).body.applications.length, 1);
-  assert.equal((await request('/api/applications/me?status=Offered', 'GET', undefined, freshToken)).body.applications.length, 0);
+  // Candidates must not be able to award themselves an interview or offer.
+  for (const status of ['InvalidStatus', 'Interview', 'Offered']) {
+    assert.equal((await request(`/api/applications/${appId}/status`, 'PATCH', { status }, freshToken)).status, 403);
+  }
+  assert.equal((await request(`/api/applications/${appId}/status`, 'PATCH', { status: 'Offered' })).status, 401);
+  const unchangedApps = await request('/api/applications/me', 'GET', undefined, freshToken);
+  assert.equal(unchangedApps.body.applications[0].status, 'Applied');
+  assert.equal((await request('/api/applications/me?status=Applied', 'GET', undefined, freshToken)).body.applications.length, 1);
+  assert.equal((await request('/api/applications/me?status=Interview', 'GET', undefined, freshToken)).body.applications.length, 0);
 
   await assert.rejects(pool.query('UPDATE profiles SET summary=$1 WHERE user_id=$2', ['x'.repeat(2001), id]));
   await assert.rejects(pool.query('INSERT INTO resumes (user_id,original_name,storage_path,file_size,mime_type) VALUES ($1,$2,$3,$4,$5)', [id,'bad.exe',`bad-${id}`,10,'application/octet-stream']));
