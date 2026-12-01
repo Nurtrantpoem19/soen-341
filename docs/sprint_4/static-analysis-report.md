@@ -42,10 +42,19 @@ Initial ESLint run reported **10 real errors** (plus false positives on object r
 | `frontend/css/jobs.css` | Duplicate `.match-*` CSS block (lines 423–435) | Code smell / Duplication | Removed duplicate block. |
 | `frontend/js/jobs.js` | Used `innerHTML` to render "View details" link arrow | Maintainability / Security hygiene | Replaced with `document.createTextNode` and `document.createElement`. |
 
+### 4. Repository cleanup & refactoring (branch `refactor/sprint4-repo-cleanup`)
+
+| File | Issue | Category | Fix |
+| --- | --- | --- | --- |
+| `server.js` | Remaining inline `/api/applications*` routes and `validateApplication` helper | Maintainability / Organization | Extracted into `routes/applications.js` and added unit tests in `test/applications-unit.test.js`. |
+| `.gitignore` | `.DS_Store` not ignored for future macOS commits | Repository organization | Added `.DS_Store` to `.gitignore`. |
+| `README.md` | Outdated Sprint 1 status notes (`DEMO_AUTH`, pending login/AI) | Documentation | Updated to reflect Sprint 4 features, structure, and lint/test commands. |
+
 ---
 
 ## Verification
 
 After applying all fixes:
 - `npm run lint` -> **0 errors, 0 warnings**
-- `npm test` -> **60/60 tests passing**
+- `npm run test:frontend` -> **7/7 tests passing**
+- `npm test` -> **68/68 tests passing**
