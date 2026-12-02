@@ -39,6 +39,7 @@ test('AT-9.3: Given a resume record whose file was removed, when downloading, th
   const { base } = await start(t, [{ original_name: 'cv.pdf', storage_path: path.join(os.tmpdir(), 'cc-missing-resume-does-not-exist.pdf') }]);
   const response = await fetch(`${base}/api/resumes/3/download`);
   assert.equal(response.status, 404);
+  assert.equal(response.headers.get('content-disposition'), null, 'no download header on the error response');
   assert.deepEqual(await response.json(), { message: 'This resume file is no longer available. Please upload it again.' });
 });
 

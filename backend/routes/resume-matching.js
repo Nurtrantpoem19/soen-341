@@ -1,4 +1,5 @@
 const { FeedbackError } = require('../services/resume-feedback');
+const { fetchPublicText, PublicFetchError } = require('../services/public-fetch');
 
 const ERRORS = {
   refused: [422, 'The matcher could not analyze this resume. Try a different file.'],
@@ -27,14 +28,17 @@ async function getPostingText(body) {
   }
   let response;
   try {
-    response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': 'CareerConnect job matcher' } });
+    // fetchPublicText re-checks every resolved IP address, so domains pointing at private addresses are refused too.
+    response = await fetchPublicText(url.href);
   } catch (error) {
+    if (error instanceof PublicFetchError && error.code === 'private_address') {
+      throw Object.assign(new Error('Enter a public HTTP or HTTPS job posting URL.', { cause: error }), { status: 400 });
+    }
     throw Object.assign(new Error('Could not load that job posting. Paste its description instead.', { cause: error }), { status: 422 });
   }
-  if (!response.ok) throw Object.assign(new Error('Could not load that job posting. Paste its description instead.'), { status: 422 });
-  const type = response.headers.get('content-type') || '';
-  if (!type.includes('text/')) throw Object.assign(new Error('That URL did not return readable job posting text. Paste the description instead.'), { status: 422 });
-  const html = (await response.text()).slice(0, 1_000_000);
+  if (response.status < 200 || response.status >= 300) throw Object.assign(new Error('Could not load that job posting. Paste its description instead.'), { status: 422 });
+  if (!response.contentType.includes('text/')) throw Object.assign(new Error('That URL did not return readable job posting text. Paste the description instead.'), { status: 422 });
+  const html = response.text;
   return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<\/(p|div|li|h[1-6]|br|tr)>/gi, '\n').replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')

@@ -71,7 +71,7 @@ function toMarkdown(results, filesChecked) {
     lines.push('| Rule | Findings |', '| --- | ---: |', ...[...byRule].sort((a, b) => b[1] - a[1]).map(([rule, count]) => `| \`${rule}\` | ${count} |`), '');
     lines.push('| Location | Severity | Rule | Message |', '| --- | --- | --- | --- |');
     for (const finding of findings) {
-      lines.push(`| \`${finding.file}:${finding.line}\` | ${finding.severity === 2 ? 'error' : 'warning'} | \`${finding.ruleId}\` | ${finding.message.replace(/\|/g, '\\|')} |`);
+      lines.push(`| \`${finding.file}:${finding.line}\` | ${finding.severity === 2 ? 'error' : 'warning'} | \`${finding.ruleId}\` | ${finding.message.replace(/[\\|]/g, '\\$&')} |`);
     }
   }
   return `${lines.join('\n')}\n`;

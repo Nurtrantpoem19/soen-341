@@ -181,10 +181,19 @@ function registerResumeRoutes(app, pool, authenticateUser) {
       }
 
       const resume = result.rows[0];
+      // Check the stored file first: res.download sets an attachment Content-Disposition before it opens
+      // the file, so a missing file must be detected before any download headers are written (AT-9.3).
+      try {
+        await fsPromises.access(resume.storage_path, fs.constants.R_OK);
+      } catch (error) {
+        if (error.code === 'ENOENT') return res.status(404).json({ message: MISSING_FILE_MESSAGE });
+        throw error;
+      }
       res.download(resume.storage_path, resume.original_name, error => {
         if (!error || res.headersSent) return;
+        res.removeHeader('Content-Disposition');
         if (error.code === 'ENOENT') {
-          // The database row exists but the stored file was removed (AT-9.3).
+          // The file was removed between the check and the download.
           return res.status(404).json({ message: MISSING_FILE_MESSAGE });
         }
         next(error);

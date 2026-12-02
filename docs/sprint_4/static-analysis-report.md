@@ -82,6 +82,17 @@ Other maintenance in the same branch:
 | `frontend/resume.html` | AI feedback was not labelled as AI-assisted suggestions (AT-20.1, AI privacy/limitations) | Requirement gap | Added a disclaimer under the feedback result. |
 | Repository | `.DS_Store` files committed in three folders | Repository hygiene | Removed from git (already in `.gitignore`). |
 
+### 6. CodeQL findings on PR #138
+
+The first CodeQL run (new `codeql.yml` workflow) reported 2 alerts, which were fixed in the same pull request:
+
+| Alert | File | Category | Fix |
+| --- | --- | --- | --- |
+| [#1 Server-side request forgery](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/1) | `backend/routes/resume-matching.js` | Security vulnerability | The hostname regex could be bypassed by a public domain that resolves to a private address. URL fetching moved to `backend/services/public-fetch.js`, which checks every resolved IP address in the socket `lookup` hook (so DNS rebinding is also blocked), checks IP literals directly (`http://2130706433/`, `http://[::ffff:7f00:1]/`), does not follow redirects, and caps the body at 1 MB. Covered by `tests/backend/public-fetch.test.js`. |
+| [#2 Incomplete string escaping](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/2) | `scripts/lint-report.js` | Bug | Markdown table cells now escape backslashes as well as `\|` (`replace(/[\\|]/g, '\\$&')`). |
+
+A reviewer also noted that `res.download` sets an attachment header before opening the file; `backend/routes/resumes.js` now checks the file exists first (AT-9.3), and the test asserts no `Content-Disposition` header on the 404.
+
 ## Verification
 
 After applying all fixes:
