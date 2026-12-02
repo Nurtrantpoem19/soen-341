@@ -5,6 +5,7 @@ const NOTIFICATION_TYPES = new Set([
     'new_application',
     'application_status',
     'interview_invitation',
+    'interview_reminder',
     'deadline_reminder'
 ]);
 
@@ -22,6 +23,23 @@ const notificationColumns = `
     created_at AS "createdAt",
     read_at AS "readAt",
     dismissed_at AS "dismissedAt"`;
+
+function formatEasternDateTime(value) {
+    const date = new Date(value);
+    const dateLabel = date.toLocaleDateString('en-US', {
+        timeZone: 'America/Toronto',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    const timeLabel = date.toLocaleTimeString('en-US', {
+        timeZone: 'America/Toronto',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+    });
+    return `${dateLabel}, at ${timeLabel} (ET)`;
+}
 
 // Only same-site absolute paths (e.g. /frontend/job.html?id=1) are allowed as notification links.
 function isInternalPath(link) {
@@ -148,13 +166,9 @@ async function createInterviewInvitationNotification(client, invitation) {
         meetingLink,
         message: invitationMessage
     } = invitation;
-    const scheduledLabel = new Date(scheduledAt).toLocaleString('en-CA', {
-        timeZone: 'UTC',
-        dateStyle: 'medium',
-        timeStyle: 'short'
-    });
+    const scheduledLabel = formatEasternDateTime(scheduledAt);
     const details = [
-        `Interview invitation for ${jobTitle} at ${company}: ${scheduledLabel} UTC.`,
+        `Interview invitation for ${jobTitle} at ${company}: ${scheduledLabel}.`,
         location ? `Location: ${location}.` : null,
         meetingLink ? `Meeting link: ${meetingLink}` : null,
         invitationMessage || null
@@ -173,11 +187,62 @@ async function createInterviewInvitationNotification(client, invitation) {
     });
 }
 
+async function createInterviewReminderNotification(client, interview) {
+    const {
+        id,
+        userId,
+        applicationId,
+        jobId,
+        jobTitle,
+        company,
+        recruiterId,
+        scheduledAt
+    } = interview;
+    const scheduledLabel = formatEasternDateTime(scheduledAt);
+
+    return createNotification(client, {
+        userId,
+        type: 'interview_reminder',
+        title: 'Upcoming interview',
+        message: `Your interview for ${jobTitle} at ${company} is scheduled for ${scheduledLabel}.`,
+        link: '/frontend/profile.html#interviews',
+        applicationId,
+        jobId,
+        actorUserId: recruiterId,
+        dedupeKey: `interview:${id}:reminder:${userId}`
+    });
+}
+
+async function createDeadlineReminderNotification(client, reminder) {
+    const {
+        candidateId,
+        jobId,
+        jobTitle,
+        company,
+        applicationDeadline
+    } = reminder;
+    const deadlineDate = new Date(applicationDeadline);
+    const deadline = deadlineDate.toISOString();
+    const deadlineLabel = formatEasternDateTime(deadlineDate);
+
+    return createNotification(client, {
+        userId: candidateId,
+        type: 'deadline_reminder',
+        title: 'Application deadline approaching',
+        message: `Applications for ${jobTitle} at ${company} close on ${deadlineLabel}.`,
+        link: `/frontend/job.html?id=${encodeURIComponent(jobId)}`,
+        jobId,
+        dedupeKey: `deadline:${candidateId}:${jobId}:${deadline}`
+    });
+}
+
 module.exports = {
     NOTIFICATION_TYPES,
     notificationColumns,
     createNotification,
     createApplicationSubmissionNotifications,
     createApplicationStatusNotification,
-    createInterviewInvitationNotification
+    createInterviewInvitationNotification,
+    createInterviewReminderNotification,
+    createDeadlineReminderNotification
 };

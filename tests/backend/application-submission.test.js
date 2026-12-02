@@ -16,6 +16,12 @@ test('application submission uses open postings and authenticated ownership', as
     const db = newDb({ noAstCoverageCheck: true });
     db.public.registerFunction({ name: 'trim', args: [DataType.text], returns: DataType.text, implementation: value => value.trim() });
     db.public.registerFunction({ name: 'length', args: [DataType.text], returns: DataType.integer, implementation: value => [...value].length });
+    db.public.registerFunction({
+      name: 'clock_timestamp',
+      args: [],
+      returns: DataType.timestamptz,
+      implementation: () => new Date()
+    });
     const { Pool } = db.adapters.createPg();
     pool = new Pool();
   }

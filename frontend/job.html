@@ -43,6 +43,10 @@
                         <dt>Posted</dt>
                         <dd id="job-posted"></dd>
                     </div>
+                    <div id="application-deadline-fact" hidden>
+                        <dt>Application deadline</dt>
+                        <dd id="application-deadline"></dd>
+                    </div>
                 </dl>
             </section>
 
@@ -110,6 +114,11 @@
                 </div>
                 <p id="apply-status" class="apply-status" role="status" aria-live="polite"></p>
                 <p id="login-hint" class="apply-status" hidden><a href="login.html">Log in to apply or match your resume</a></p>
+                <div id="deadline-reminder-control" hidden>
+                    <p id="deadline-reminder-status" class="apply-status" role="status" aria-live="polite"></p>
+                    <p id="deadline-reminder-login" class="apply-status" hidden><a href="login.html">Log in to get a deadline reminder</a></p>
+                    <button class="primary-button" id="deadline-reminder-button" type="button">Remind me before the deadline</button>
+                </div>
                 <button class="primary-button" id="apply-button" type="button">Apply for this job</button>
             </section>
 

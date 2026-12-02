@@ -20,11 +20,11 @@ Acceptance tests for Story 6 (#8) and the download/preview part of Story 9 (#11)
 <!-- acceptance-summary:start -->
 | Status | Acceptance tests | Share |
 | --- | ---: | ---: |
-| Automated | 53 | 76% |
+| Automated | 55 | 77% |
 | Partial | 9 | 13% |
 | Manual | 0 | 0% |
-| Not implemented | 8 | 11% |
-| **Total** | **70** | |
+| Not implemented | 7 | 10% |
+| **Total** | **71** | |
 <!-- acceptance-summary:end -->
 
 <a id="story-1"></a>
@@ -70,6 +70,7 @@ Acceptance tests for Story 6 (#8) and the download/preview part of Story 9 (#11)
 | AT-5.1 | Create a profile | Automated | `tests/frontend/profile.test.js`<br>`tests/backend/database.test.js` › "database migrations, constraints and API persistence" | — |
 | AT-5.2 | Required fields | Automated | `tests/frontend/profile.test.js`<br>`tests/backend/database.test.js` › "database migrations, constraints and API persistence" | — |
 | AT-5.3 | One profile per user, private to that user | Automated | `tests/backend/database.test.js` › "database migrations, constraints and API persistence" | — |
+| AT-5.4 | Profile picture upload, replacement and removal | Automated | `tests/backend/profile-pictures.test.js` › "profile picture sanitizer rejects forged, corrupted, unsupported, animated, and excessive-pixel images" › "profile picture API protects accounts, persists both roles, preserves replacements on failure, and removes pictures"<br>`tests/frontend/profile-picture-ui.test.js` › "job seekers and recruiters preview, save, and reload profile pictures with initials fallback" › "cancel and failed replacement keep the saved picture; removal restores initials" › "frontend rejects unsupported and oversized files without sending uploads" | — |
 
 <a id="story-7"></a>
 ## Story 7 (#9): Profile Professional Summary Section
@@ -195,7 +196,7 @@ Acceptance tests for Story 6 (#8) and the download/preview part of Story 9 (#11)
 | AT-19.3 | Interview invitation | Automated | `tests/backend/recruiter.test.js` › "acceptance: recruiter sends a real interview invitation to only the candidate"<br>`tests/frontend/recruiter.test.js`<br>`tests/frontend/profile.test.js` | — |
 | AT-19.4 | Read, unread and privacy | Automated | `tests/backend/notifications.test.js` › "notifications persist, enforce ownership, deduplicate, and share application transactions"<br>`tests/frontend/notifications-ui.test.js` › "notification actions call their PATCH endpoints and refresh state" | — |
 | AT-19.5 | No duplicates | Automated | `tests/backend/notifications.test.js` › "notifications persist, enforce ownership, deduplicate, and share application transactions" | — |
-| AT-19.6 | Reminders | Not implemented | — | The `deadline_reminder` notification type is reserved but nothing sends it. |
+| AT-19.6 | Automatic reminders and interview management | Automated | `tests/backend/notification-reminders.test.js` › "interview reminders select eligible candidates, include the 24-hour boundary, and deduplicate" › "reminder worker starts immediately, runs on its interval, and waits for active work on stop"<br>`tests/backend/deadline-reminders.test.js` › "recruiters manage optional deadlines and only candidates can manage their own subscriptions" › "deadline reminders honor the opt-in, deadline window, application state, and stable dedupe key" › "simultaneous deadline reminder generation inserts one notification per candidate and job"<br>`tests/frontend/profile-interviews.test.js` › "candidate can hide and restore only past interviews, and hidden state resets on page load" | Reminders are only generated while the backend is running. |
 
 <a id="story-20"></a>
 ## Story 20 (#98): AI-Assisted Resume Feedback

@@ -105,6 +105,17 @@ Given user A already has a profile,
 When user A tries to create a second profile, or user B requests user A's profile,
 Then the duplicate is refused (`409`) and user B never sees user A's data.
 
+**AT-5.4: Profile picture upload, replacement and removal**
+Given an authenticated job seeker or recruiter,
+When they choose a JPEG, PNG, or WebP image no larger than 2 MiB from the circular avatar,
+Then they can preview it before saving and the saved picture persists after refresh and a new login
+And the avatar shows their initials when no picture is saved.
+
+When they replace or remove their picture,
+Then only their own picture changes, and a failed replacement leaves the saved picture unchanged.
+
+And unauthenticated requests, forged or corrupted images, animated images, unsupported formats, and oversized uploads are rejected.
+
 Status and evidence: [traceability matrix, story 5](traceability-matrix.md#story-5).
 
 ## Story 7 (#9): Profile Professional Summary Section
@@ -406,12 +417,38 @@ Given a recruiter sets an application to a status it already has,
 When the change is saved,
 Then no new notification is created.
 
-**AT-19.6: Reminders**
-Given a job seeker has an interview tomorrow or an application deadline coming up,
-When the reminder time is reached,
-Then they receive a reminder notification.
+**AT-19.6: Automatic reminders and interview management**
+Given a job seeker has an upcoming interview or opts in to reminders for an open job with a future application deadline,
+When the interview is within 24 hours or the application deadline is within 24 hours,
+Then the reminder worker generates an appropriate unread notification for the eligible job seeker
+And repeated runs do not create duplicate reminders.
+
+Acceptance criteria:
+- Interview reminders apply only to non-rejected applications with persisted invitations scheduled strictly after the current time and no more than 24 hours ahead.
+- Application deadline reminders apply only to active subscriptions for open jobs with future deadlines and candidates who have not already applied.
+- Deadline subscriptions are available only to authenticated job seekers for their own candidate ID.
+- A repeated subscription request is idempotent; cancellation removes the subscription.
+- Ineligible jobs, deadlines, or applications are rejected or reported without creating a subscription or reminder.
+- Reminders use stable dedupe keys and database constraints prevent duplicate notifications under concurrent generation.
+- Notification timestamps and application deadlines are stored in UTC; Eastern Time is used for user-facing interview and deadline display.
+- Past interviews are grouped separately and may be hidden temporarily, without deleting them or changing their stored status.
+- The reminder worker runs every 60 seconds and also performs an initial check when the backend starts.
+- Both reminder types require the backend to remain active.
 
 Status and evidence: [traceability matrix, story 19](traceability-matrix.md#story-19).
+
+**Sprint 4 verification**
+
+Manual end-to-end testing completed the notification and interview flows, including reminder eligibility and display, deadline subscription and cancellation, and temporary hiding/restoration of past interviews.
+
+- PostgreSQL 17 validation: 85 passed, 0 failed, 0 skipped.
+- Frontend tests: 12/12 passed.
+- ESLint: passed.
+- Security: `cross-spawn` was updated from 7.0.6 to 7.1.2; `npm audit` reports zero vulnerabilities.
+
+Known limitations:
+- Temporary hiding of past interviews resets on refresh; hiding does not delete or permanently archive invitations.
+- Reminders are generated only while the backend is active and the reminder worker is running.
 
 ## Story 20 (#98): AI-Assisted Resume Feedback
 

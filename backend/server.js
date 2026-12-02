@@ -6,6 +6,7 @@ const { createPool } = require('./db');
 const { createAuthenticateUser } = require('./middleware/auth');
 const { registerAuthRoutes } = require('./routes/auth');
 const { registerProfileRoutes } = require('./routes/profile');
+const { registerProfilePictureRoutes } = require('./routes/profile-pictures');
 const { registerResumeRoutes } = require('./routes/resumes');
 const { registerJobRoutes } = require('./routes/jobs');
 const { registerApplicationRoutes } = require('./routes/applications');
@@ -16,6 +17,7 @@ const { registerResumeFeedbackRoutes } = require('./routes/resume-feedback');
 const { createResumeFeedbackService } = require('./services/resume-feedback');
 const { registerJobMatchRoutes } = require('./routes/job-matches');
 const { registerResumeMatchingRoutes } = require('./routes/resume-matching');
+const { startNotificationReminderWorker } = require('./services/notification-reminders');
 
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
@@ -52,6 +54,7 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
 
   registerAuthRoutes(app, pool, authenticateUser);
   registerProfileRoutes(app, pool, authenticateUser);
+  registerProfilePictureRoutes(app, pool, authenticateUser);
   registerResumeRoutes(app, pool, authenticateUser);
   registerJobRoutes(app, pool);
   registerApplicationAnalytics(app, pool, authenticateUser);
@@ -98,13 +101,21 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
 
 if (require.main === module) {
   const pool = createPool();
+  const reminderWorker = startNotificationReminderWorker(pool);
   const server = createApp(pool).listen(
     process.env.PORT || 3000,
     '127.0.0.1',
     () => console.log('CareerConnect backend started on localhost.')
   );
+  let shuttingDown = false;
+  async function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    await reminderWorker.stop();
+    server.close(() => pool.end());
+  }
   for (const signal of ['SIGTERM', 'SIGINT']) {
-    process.once(signal, () => server.close(() => pool.end()));
+    process.once(signal, () => { void shutdown(); });
   }
 }
 

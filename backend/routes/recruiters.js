@@ -7,7 +7,7 @@ const {
 // Every route requires a valid JWT and the recruiter role, and only ever touches the recruiter's own postings.
 const STATUSES = ['Applied', 'Under Review', 'Interview', 'Offered', 'Rejected'];
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Internship', 'Contract'];
-const jobColumns = 'id, title, company, location, category, employment_type AS "employmentType", salary, description, requirements, is_open AS "isOpen", posted_at AS "postedAt"';
+const jobColumns = 'id, title, company, location, category, employment_type AS "employmentType", salary, description, requirements, application_deadline AS "applicationDeadline", is_open AS "isOpen", posted_at AS "postedAt"';
 // Field name -> [maximum length, required]. Limits match the CHECK constraints of the jobs table.
 const jobFields = {
   title: [200, true],
@@ -20,7 +20,32 @@ const jobFields = {
 };
 
 // Returns the trimmed posting values in column order, or null when the body is invalid.
-function validateJob(body) {
+function validateApplicationDeadline(value, now = new Date(), allowPast = false) {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  const dateTime = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/
+  );
+  if (!dateTime) return undefined;
+  const [, year, month, day, hour, minute, second = '0'] = dateTime;
+  const localDate = new Date(0);
+  localDate.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+  localDate.setUTCHours(Number(hour), Number(minute), Number(second), 0);
+  if (
+    localDate.getUTCFullYear() !== Number(year) ||
+    localDate.getUTCMonth() !== Number(month) - 1 ||
+    localDate.getUTCDate() !== Number(day) ||
+    Number(hour) > 23 ||
+    Number(minute) > 59 ||
+    Number(second) > 59
+  ) return undefined;
+
+  const deadline = new Date(value);
+  if (Number.isNaN(deadline.getTime()) || (!allowPast && deadline <= now)) return undefined;
+  return deadline.toISOString();
+}
+
+function validateJob(body, now = new Date(), { allowPastDeadline = false } = {}) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const values = {};
   for (const [name, [limit, required]] of Object.entries(jobFields)) {
@@ -31,7 +56,23 @@ function validateJob(body) {
     values[name] = trimmed;
   }
   if (!EMPLOYMENT_TYPES.includes(body.employmentType)) return null;
-  return [values.title, values.company, values.location, values.category, body.employmentType, values.salary, values.description, values.requirements];
+  const applicationDeadline = validateApplicationDeadline(
+    body.applicationDeadline,
+    now,
+    allowPastDeadline
+  );
+  if (applicationDeadline === undefined) return null;
+  return [
+    values.title,
+    values.company,
+    values.location,
+    values.category,
+    body.employmentType,
+    values.salary,
+    values.description,
+    values.requirements,
+    applicationDeadline
+  ];
 }
 
 function readId(value) {
@@ -143,30 +184,104 @@ function registerRecruiterRoutes(app, pool, authenticateUser) {
   app.post('/api/recruiter/jobs', recruiter, async (req, res, next) => {
     const values = validateJob(req.body);
     if (!values) return res.status(400).json({ message: 'Provide a title, company, location, category, description and a valid employment type, within the length limits.' });
+    let client;
+    let transactionOpen = false;
     try {
-      const result = await pool.query(
-        `INSERT INTO jobs (recruiter_id, title, company, location, category, employment_type, salary, description, requirements)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${jobColumns}`,
+      client = await pool.connect();
+      await client.query('BEGIN');
+      transactionOpen = true;
+      const deadlineCheck = await client.query(
+        'SELECT $1::timestamptz IS NULL OR $1::timestamptz > clock_timestamp() AS valid',
+        [values[8]]
+      );
+      if (!deadlineCheck.rows[0].valid) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(400).json({ message: 'A new application deadline must be in the future.' });
+      }
+      const result = await client.query(
+        `INSERT INTO jobs
+           (recruiter_id, title, company, location, category, employment_type, salary, description, requirements, application_deadline)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${jobColumns}`,
         [req.user.id, ...values]
       );
+      const stillFuture = await client.query(
+        'SELECT $1::timestamptz IS NULL OR $1::timestamptz > clock_timestamp() AS valid',
+        [values[8]]
+      );
+      if (!stillFuture.rows[0].valid) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(400).json({ message: 'A new application deadline must be in the future.' });
+      }
+      await client.query('COMMIT');
+      transactionOpen = false;
       res.status(201).json({ message: 'Job posting created.', job: result.rows[0] });
-    } catch (error) { next(error); }
+    } catch (error) {
+      if (transactionOpen) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackError) {
+          return next(rollbackError);
+        }
+      }
+      next(error);
+    } finally {
+      if (client) client.release();
+    }
   });
 
   app.put('/api/recruiter/jobs/:id', recruiter, async (req, res, next) => {
     const id = readId(req.params.id);
     if (!id) return res.status(400).json({ message: 'Invalid job ID.' });
-    const values = validateJob(req.body);
+    const values = validateJob(req.body, new Date(), { allowPastDeadline: true });
     if (!values) return res.status(400).json({ message: 'Provide a title, company, location, category, description and a valid employment type, within the length limits.' });
+    let client;
+    let transactionOpen = false;
     try {
-      const result = await pool.query(
-        `UPDATE jobs SET title=$3, company=$4, location=$5, category=$6, employment_type=$7, salary=$8, description=$9, requirements=$10
+      client = await pool.connect();
+      await client.query('BEGIN');
+      transactionOpen = true;
+      const current = await client.query(
+        'SELECT application_deadline AS "applicationDeadline" FROM jobs WHERE id=$1 AND recruiter_id=$2 FOR UPDATE',
+        [id, req.user.id]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(404).json({ message: 'Job posting not found.' });
+      }
+      const requestedDeadline = values[8];
+      const currentDeadline = current.rows[0].applicationDeadline;
+      if (
+        requestedDeadline &&
+        new Date(requestedDeadline) <= new Date() &&
+        (!currentDeadline || new Date(currentDeadline).getTime() !== new Date(requestedDeadline).getTime())
+      ) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(400).json({ message: 'A new application deadline must be in the future.' });
+      }
+      const result = await client.query(
+        `UPDATE jobs SET title=$3, company=$4, location=$5, category=$6, employment_type=$7, salary=$8, description=$9, requirements=$10, application_deadline=$11
          WHERE id=$1 AND recruiter_id=$2 RETURNING ${jobColumns}`,
         [id, req.user.id, ...values]
       );
-      if (!result.rowCount) return res.status(404).json({ message: 'Job posting not found.' });
+      await client.query('COMMIT');
+      transactionOpen = false;
       res.json({ message: 'Job posting updated.', job: result.rows[0] });
-    } catch (error) { next(error); }
+    } catch (error) {
+      if (transactionOpen) {
+        try {
+          await client.query('ROLLBACK');
+        } catch (rollbackError) {
+          return next(rollbackError);
+        }
+      }
+      next(error);
+    } finally {
+      if (client) client.release();
+    }
   });
 
   // Archiving closes the posting: it leaves job search and stops accepting applications, but keeps its applications.
@@ -379,6 +494,7 @@ function registerRecruiterRoutes(app, pool, authenticateUser) {
 module.exports = {
   registerRecruiterRoutes,
   validateJob,
+  validateApplicationDeadline,
   readDate,
   summarizePostings,
   validateInterviewInvitation

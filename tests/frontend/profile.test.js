@@ -162,20 +162,24 @@ describe('profile page (profile.js)', () => {
     assert.equal(page.text('#profile-resume-list button'), 'Download');
   });
 
-  test('AT-19.3: Given an interview invitation, when the profile loads, then its details are shown with a safe meeting link', async t => {
+  test('AT-19.3: Given interview invitations, when the profile loads, then upcoming and past ones are grouped with safe meeting links', async t => {
     const invitations = [
-      { jobTitle: 'Developer', company: 'Acme', scheduledAt: '2026-12-10T15:00:00Z', location: 'Office', meetingLink: 'https://meet.example.com/abc', message: 'See you!' },
-      { jobTitle: 'Analyst', company: 'Beta', scheduledAt: '2026-12-11T15:00:00Z', meetingLink: 'javascript:alert(1)' }
+      { jobTitle: 'Developer', company: 'Acme', scheduledAt: '2099-12-10T15:00:00Z', location: 'Office', meetingLink: 'https://meet.example.com/abc', message: 'See you!' },
+      { jobTitle: 'Analyst', company: 'Beta', scheduledAt: '2099-12-11T15:00:00Z', meetingLink: 'javascript:alert(1)' },
+      { jobTitle: 'Tester', company: 'Gamma', scheduledAt: '2020-01-05T15:00:00Z' }
     ];
     const page = profilePage(t, { fetch: profileApi({ invitations }) });
     await flush(8);
-    const items = page.$$('#interview-list li');
-    assert.equal(items.length, 2);
-    assert.equal(items[0].querySelector('h4').textContent, 'Developer at Acme');
-    assert.equal(items[0].querySelector('a').href, 'https://meet.example.com/abc');
-    assert.equal(items[0].querySelector('a').rel, 'noopener noreferrer');
-    assert.equal(items[1].querySelector('a'), null, 'unsafe links are not clickable');
-    assert.match(items[1].textContent, /Meeting link: javascript:alert\(1\)/);
+    const upcoming = page.$$('#upcoming-interview-list li');
+    assert.equal(upcoming.length, 2);
+    assert.equal(page.text('#upcoming-interview-count'), '2');
+    assert.equal(page.text('#past-interview-count'), '1');
+    assert.equal(page.text('#past-interview-list h5'), 'Tester at Gamma');
+    assert.equal(upcoming[0].querySelector('h5').textContent, 'Developer at Acme');
+    assert.equal(upcoming[0].querySelector('a').href, 'https://meet.example.com/abc');
+    assert.equal(upcoming[0].querySelector('a').rel, 'noopener noreferrer');
+    assert.equal(upcoming[1].querySelector('a'), null, 'unsafe links are not clickable');
+    assert.match(upcoming[1].textContent, /javascript:alert\(1\)/);
   });
 
   test('shows empty states for resumes and interviews', async t => {

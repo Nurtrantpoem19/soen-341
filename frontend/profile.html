@@ -26,7 +26,37 @@
         <h2 id="profile-page-title">My Profile</h2>
 
         <section class="profile-summary" aria-live="polite">
-            <div class="profile-avatar" id="profile-initials">?</div>
+            <div class="profile-picture-editor">
+                <button
+                    type="button"
+                    class="profile-avatar"
+                    id="profile-picture-trigger"
+                    aria-label="Choose a profile picture"
+                    aria-describedby="profile-picture-status"
+                >
+                    <span id="profile-initials">?</span>
+                    <img id="profile-picture-image" alt="" hidden>
+                    <span class="profile-avatar-camera" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                            <path d="M4 7h3l1.5-2h7L17 7h3v12H4z"></path>
+                            <circle cx="12" cy="13" r="3.5"></circle>
+                        </svg>
+                    </span>
+                </button>
+                <input
+                    class="visually-hidden"
+                    type="file"
+                    id="profile-picture-file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    aria-describedby="profile-picture-status"
+                >
+                <div class="profile-picture-controls" id="profile-picture-controls" hidden>
+                    <button type="button" class="profile-picture-action" id="profile-picture-save" hidden>Save picture</button>
+                    <button type="button" class="profile-picture-action" id="profile-picture-cancel" hidden>Cancel</button>
+                    <button type="button" class="profile-picture-action" id="profile-picture-remove" hidden>Remove picture</button>
+                </div>
+                <p id="profile-picture-status" class="profile-picture-status" role="status" aria-live="polite"></p>
+            </div>
             <div>
                 <div class="profile-name-row">
                     <p class="profile-name" id="summary-name">Your Name</p>
@@ -181,7 +211,30 @@
                 <p>Interview schedules shared by recruiters for your applications.</p>
             </div>
             <p id="interview-status" class="preview-feedback" role="status" aria-live="polite">Loading invitations...</p>
-            <ul id="interview-list" class="interview-list"></ul>
+            <div class="interview-overview" aria-label="Interview counts" aria-live="polite" aria-atomic="true">
+                <div class="interview-counter">
+                    <span>Upcoming</span>
+                    <strong id="upcoming-interview-count">0</strong>
+                </div>
+                <div class="interview-counter">
+                    <span>Past</span>
+                    <strong id="past-interview-count">0</strong>
+                </div>
+            </div>
+            <div class="interview-management">
+                <button type="button" id="hide-all-past-interviews" class="secondary-button" hidden>Hide all past interviews</button>
+                <button type="button" id="toggle-hidden-interviews" class="secondary-button" hidden>Show hidden interviews</button>
+            </div>
+            <section class="interview-group" aria-labelledby="upcoming-interviews-heading">
+                <h4 id="upcoming-interviews-heading">Upcoming interviews</h4>
+                <p id="upcoming-interviews-empty" class="interview-empty">No upcoming interviews.</p>
+                <ul id="upcoming-interview-list" class="interview-list"></ul>
+            </section>
+            <section class="interview-group past-interview-group" aria-labelledby="past-interviews-heading">
+                <h4 id="past-interviews-heading">Past interviews</h4>
+                <p id="past-interviews-empty" class="interview-empty">No past interviews.</p>
+                <ul id="past-interview-list" class="interview-list"></ul>
+            </section>
         </section>
 
         <p id="seeker-footer-link">

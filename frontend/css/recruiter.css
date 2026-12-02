@@ -109,6 +109,21 @@
     padding-bottom: 28px;
 }
 
+.filter-form .filter-row {
+    grid-template-columns: minmax(230px, 1fr) repeat(2, minmax(0, 1fr));
+}
+
+.filter-form #filter-status {
+    width: 100%;
+    min-width: 0;
+}
+
+@media (max-width: 700px) {
+    .filter-form .filter-row {
+        grid-template-columns: 1fr;
+    }
+}
+
 .filter-form input[type="date"] {
     color-scheme: dark;
 }
@@ -165,6 +180,10 @@
     margin: -10px 0 16px;
     color: #73656a;
     font-size: 12px;
+}
+
+.posting-form .deadline-timezone-hint {
+    margin: 6px 0 0;
 }
 
 /* Create / edit dialog */
