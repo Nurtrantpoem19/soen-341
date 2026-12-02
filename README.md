@@ -77,7 +77,8 @@ Open `http://localhost:3000/` for the web app and check `http://localhost:3000/a
 ```bash
 npm run lint           # ESLint static analysis across backend, frontend, and tests
 npm test               # Full unit, integration, acceptance, and frontend test suite
-npm run test:frontend  # Dashboard jsdom frontend acceptance tests only
+npm run test:frontend  # Dashboard and notification UI acceptance tests
+npm run test:lifecycle # Real HTTP application lifecycle and dashboard integration
 ```
 
 Locally, `npm test` runs against `pg-mem` unless `TEST_DATABASE_URL` is set. GitHub Actions CI runs `npm run lint`, `npm test` against a PostgreSQL 17 container, and `npm run test:frontend` on every push and pull request.

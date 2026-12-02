@@ -275,30 +275,9 @@ function registerApplicationRoutes(app, pool, authenticateUser) {
     }
   });
 
-  app.patch('/api/applications/:id/status', authenticateUser, async (req, res, next) => {
-    const appId = Number(req.params.id);
-    const { status } = req.body || {};
-    if (!Number.isSafeInteger(appId) || appId < 1 || appId > 2147483647) {
-      return res.status(400).json({ message: 'Provide a valid application id.' });
-    }
-    if (typeof status !== 'string' || !APPLICATION_STATUSES.includes(status)) {
-      return res.status(400).json({
-        message: 'Provide a valid status: Applied, Under Review, Interview, Offered, or Rejected.'
-      });
-    }
-    try {
-      const result = await pool.query(
-        `UPDATE applications SET status=$1, updated_at=CURRENT_TIMESTAMP WHERE id=$2 AND user_id=$3 RETURNING ${applicationColumns}`,
-        [status, appId, req.user.id]
-      );
-      if (!result.rowCount) return res.status(404).json({ message: 'Application not found.' });
-      res.json({
-        message: 'Application status updated successfully.',
-        application: result.rows[0]
-      });
-    } catch (error) {
-      next(error);
-    }
+  // Hiring decisions belong to the owning recruiter route, which also sends notifications.
+  app.patch('/api/applications/:id/status', authenticateUser, (_req, res) => {
+    res.status(403).json({ message: 'Only the recruiter responsible for this posting can update application status.' });
   });
 }
 
