@@ -105,7 +105,18 @@ Given user A already has a profile,
 When user A tries to create a second profile, or user B requests user A's profile,
 Then the duplicate is refused (`409`) and user B never sees user A's data.
 
-Status: automated in `test/database.test.js` (issue #111 suite).
+**AT-5.4: Profile picture upload, replacement and removal**
+Given an authenticated job seeker or recruiter,
+When they choose a JPEG, PNG, or WebP image no larger than 2 MiB from the circular avatar,
+Then they can preview it before saving and the saved picture persists after refresh and a new login
+And the avatar shows their initials when no picture is saved.
+
+When they replace or remove their picture,
+Then only their own picture changes, and a failed replacement leaves the saved picture unchanged.
+
+And unauthenticated requests, forged or corrupted images, animated images, unsupported formats, and oversized uploads are rejected.
+
+Status: automated in `test/profile-pictures.test.js` and `test/profile-picture-ui.test.js`.
 
 ## Story 7 (#9): Profile Professional Summary Section
 

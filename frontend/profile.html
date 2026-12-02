@@ -26,7 +26,37 @@
         <h2 id="profile-page-title">My Profile</h2>
 
         <section class="profile-summary" aria-live="polite">
-            <div class="profile-avatar" id="profile-initials">?</div>
+            <div class="profile-picture-editor">
+                <button
+                    type="button"
+                    class="profile-avatar"
+                    id="profile-picture-trigger"
+                    aria-label="Choose a profile picture"
+                    aria-describedby="profile-picture-status"
+                >
+                    <span id="profile-initials">?</span>
+                    <img id="profile-picture-image" alt="" hidden>
+                    <span class="profile-avatar-camera" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                            <path d="M4 7h3l1.5-2h7L17 7h3v12H4z"></path>
+                            <circle cx="12" cy="13" r="3.5"></circle>
+                        </svg>
+                    </span>
+                </button>
+                <input
+                    class="visually-hidden"
+                    type="file"
+                    id="profile-picture-file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    aria-describedby="profile-picture-status"
+                >
+                <div class="profile-picture-controls" id="profile-picture-controls" hidden>
+                    <button type="button" class="profile-picture-action" id="profile-picture-save" hidden>Save picture</button>
+                    <button type="button" class="profile-picture-action" id="profile-picture-cancel" hidden>Cancel</button>
+                    <button type="button" class="profile-picture-action" id="profile-picture-remove" hidden>Remove picture</button>
+                </div>
+                <p id="profile-picture-status" class="profile-picture-status" role="status" aria-live="polite"></p>
+            </div>
             <div>
                 <div class="profile-name-row">
                     <p class="profile-name" id="summary-name">Your Name</p>

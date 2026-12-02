@@ -4,6 +4,7 @@
 .application-summary p { background:#f7e9ed; border-radius:8px; padding:16px; line-height:1.6; }
 .application-summary strong { display:block; font-size:28px; }
 #application-content select { padding:10px; border:1px solid #b76e79; border-radius:6px; margin:8px 0 16px; font:inherit; color:#35101c; background:white; }
+#status-filter { width:240px; max-width:100%; }
 #application-content label { display:block; }
 #application-content h2 { letter-spacing:1px; }
 #refresh { width:auto; margin:0; padding:10px 20px; }

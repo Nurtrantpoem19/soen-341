@@ -1,5 +1,6 @@
 const API_BASE = "http://localhost:3000/api";
 const PROFILE_API_URL = `${API_BASE}/profile`;
+const PROFILE_PICTURE_API_URL = `${PROFILE_API_URL}/me/picture`;
 const AUTH_ME_URL = `${API_BASE}/auth/me`;
 const LOGOUT_URL = `${API_BASE}/auth/logout`;
 const RESUMES_API_URL = `${API_BASE}/resumes`;
@@ -7,6 +8,8 @@ const INTERVIEW_API_URL = `${API_BASE}/applications/me/interviews`;
 
 const TOKEN_KEY = "careerconnect_token";
 const ROLE_KEY = "careerconnect_role";
+const MAX_PROFILE_PICTURE_BYTES = 2 * 1024 * 1024;
+const PROFILE_PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const profileForm = document.getElementById("profile-form");
 const firstNameInput = document.getElementById("first-name");
@@ -34,6 +37,14 @@ const summaryHeadline = document.getElementById("summary-headline");
 const summaryCompany = document.getElementById("summary-company");
 const summaryLocation = document.getElementById("summary-location");
 const summaryEmail = document.getElementById("summary-email");
+const profilePictureTrigger = document.getElementById("profile-picture-trigger");
+const profilePictureFile = document.getElementById("profile-picture-file");
+const profilePictureImage = document.getElementById("profile-picture-image");
+const profilePictureControls = document.getElementById("profile-picture-controls");
+const profilePictureSave = document.getElementById("profile-picture-save");
+const profilePictureCancel = document.getElementById("profile-picture-cancel");
+const profilePictureRemove = document.getElementById("profile-picture-remove");
+const profilePictureStatus = document.getElementById("profile-picture-status");
 
 const recruiterNavLink = document.getElementById("recruiter-nav-link");
 const resumeNavLink = document.getElementById("resume-nav-link");
@@ -56,6 +67,11 @@ let currentRole = sessionStorage.getItem(ROLE_KEY) === "recruiter" ? "recruiter"
 let interviewInvitations = [];
 const hiddenPastInterviews = new Set();
 let showHiddenInterviews = false;
+let savedProfilePictureUrl = null;
+let pendingProfilePictureUrl = null;
+let selectedProfilePicture = null;
+let hasSavedProfilePicture = false;
+let profilePictureBusy = false;
 
 function getToken() {
     return sessionStorage.getItem(TOKEN_KEY);
@@ -81,6 +97,279 @@ function showMessage(text, isSuccess = false) {
     errorMessage.textContent = text;
     errorMessage.classList.toggle("success", isSuccess);
 }
+
+function showProfilePictureStatus(message) {
+    profilePictureStatus.textContent = message;
+}
+
+function updateProfilePictureControls() {
+    const hasPendingPicture = Boolean(selectedProfilePicture);
+    profilePictureControls.hidden = !hasPendingPicture && !hasSavedProfilePicture;
+    profilePictureTrigger.setAttribute(
+        "aria-label",
+        hasSavedProfilePicture ? "Change profile picture" : "Choose a profile picture"
+    );
+    profilePictureSave.hidden = !hasPendingPicture;
+    profilePictureCancel.hidden = !hasPendingPicture;
+    profilePictureRemove.hidden = !hasSavedProfilePicture;
+    profilePictureTrigger.disabled = profilePictureBusy;
+    profilePictureSave.disabled = profilePictureBusy;
+    profilePictureCancel.disabled = profilePictureBusy;
+    profilePictureRemove.disabled = profilePictureBusy;
+}
+
+function showProfilePicture(url) {
+    if (url) {
+        profilePictureImage.src = url;
+        profilePictureImage.hidden = false;
+        summaryInitials.hidden = true;
+    } else {
+        profilePictureImage.removeAttribute("src");
+        profilePictureImage.hidden = true;
+        summaryInitials.hidden = false;
+    }
+}
+
+function revokeProfilePictureUrl(url) {
+    if (url) {
+        URL.revokeObjectURL(url);
+    }
+}
+
+async function loadProfilePicture() {
+    const token = getToken();
+    if (!token) {
+        return false;
+    }
+
+    profilePictureTrigger.disabled = true;
+    showProfilePictureStatus("Loading profile picture...");
+    try {
+        const response = await fetch(PROFILE_PICTURE_API_URL, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (response.status === 404) {
+            revokeProfilePictureUrl(savedProfilePictureUrl);
+            savedProfilePictureUrl = null;
+            hasSavedProfilePicture = false;
+            if (!selectedProfilePicture) {
+                showProfilePicture(null);
+                showProfilePictureStatus("");
+            }
+            updateProfilePictureControls();
+            return true;
+        }
+
+        if (!response.ok) {
+            if (handleUnauthorized(response)) {
+                showProfilePictureStatus("Your session has expired. Please log in again.");
+                return false;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            showProfilePictureStatus(data.message || "Unable to load your profile picture.");
+            return false;
+        }
+
+        const image = await response.blob();
+        if (image.type !== "image/webp") {
+            showProfilePictureStatus("The server returned an unsupported profile picture.");
+            return false;
+        }
+
+        const imageUrl = URL.createObjectURL(image);
+        revokeProfilePictureUrl(savedProfilePictureUrl);
+        savedProfilePictureUrl = imageUrl;
+        hasSavedProfilePicture = true;
+        if (!selectedProfilePicture) {
+            showProfilePicture(savedProfilePictureUrl);
+            showProfilePictureStatus("");
+        }
+        updateProfilePictureControls();
+        return true;
+    } catch (error) {
+        showProfilePictureStatus("Unable to load your profile picture. Please try again.");
+        return false;
+    } finally {
+        profilePictureTrigger.disabled = profilePictureBusy;
+    }
+}
+
+function clearPendingProfilePicture() {
+    revokeProfilePictureUrl(pendingProfilePictureUrl);
+    pendingProfilePictureUrl = null;
+    selectedProfilePicture = null;
+    profilePictureFile.value = "";
+    showProfilePicture(hasSavedProfilePicture ? savedProfilePictureUrl : null);
+    updateProfilePictureControls();
+}
+
+profilePictureTrigger.addEventListener("click", function () {
+    if (!profilePictureBusy) {
+        profilePictureFile.click();
+    }
+});
+
+profilePictureFile.addEventListener("change", function () {
+    const file = profilePictureFile.files && profilePictureFile.files[0];
+    if (!file) {
+        return;
+    }
+
+    if (file.size === 0 || file.size > MAX_PROFILE_PICTURE_BYTES) {
+        profilePictureFile.value = "";
+        showProfilePictureStatus("Choose a non-empty image no larger than 2 MiB.");
+        return;
+    }
+
+    if (file.type && !PROFILE_PICTURE_TYPES.includes(file.type.toLowerCase())) {
+        profilePictureFile.value = "";
+        showProfilePictureStatus("Choose a JPEG, PNG, or WebP image.");
+        return;
+    }
+
+    try {
+        revokeProfilePictureUrl(pendingProfilePictureUrl);
+        selectedProfilePicture = file;
+        pendingProfilePictureUrl = URL.createObjectURL(file);
+        showProfilePicture(pendingProfilePictureUrl);
+        showProfilePictureStatus("Preview selected. Save to update your profile picture.");
+        updateProfilePictureControls();
+    } catch (error) {
+        selectedProfilePicture = null;
+        pendingProfilePictureUrl = null;
+        profilePictureFile.value = "";
+        showProfilePictureStatus("Unable to preview this image. Choose another file.");
+        updateProfilePictureControls();
+    }
+});
+
+profilePictureCancel.addEventListener("click", function () {
+    if (profilePictureBusy) {
+        return;
+    }
+    clearPendingProfilePicture();
+    showProfilePictureStatus("Picture selection cancelled.");
+});
+
+profilePictureSave.addEventListener("click", async function () {
+    if (!selectedProfilePicture || profilePictureBusy) {
+        return;
+    }
+
+    const token = getToken();
+    if (!token) {
+        showProfilePictureStatus("Please log in to save a profile picture.");
+        loginPrompt.hidden = false;
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("picture", selectedProfilePicture);
+    profilePictureBusy = true;
+    updateProfilePictureControls();
+    showProfilePictureStatus("Saving profile picture...");
+
+    try {
+        const response = await fetch(PROFILE_PICTURE_API_URL, {
+            method: "PUT",
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData
+        });
+
+        if (!response.ok) {
+            if (handleUnauthorized(response)) {
+                clearPendingProfilePicture();
+                showProfilePictureStatus("Your session has expired. Please log in again.");
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            clearPendingProfilePicture();
+            showProfilePictureStatus(data.message || "Unable to save your profile picture.");
+            return;
+        }
+
+        const savedUrl = pendingProfilePictureUrl;
+        pendingProfilePictureUrl = null;
+        selectedProfilePicture = null;
+        profilePictureFile.value = "";
+        revokeProfilePictureUrl(savedProfilePictureUrl);
+        savedProfilePictureUrl = savedUrl;
+        hasSavedProfilePicture = true;
+        showProfilePicture(savedProfilePictureUrl);
+        showProfilePictureStatus("Profile picture saved.");
+    } catch (error) {
+        clearPendingProfilePicture();
+        showProfilePictureStatus("Unable to connect to the server. Your existing picture was kept.");
+    } finally {
+        profilePictureBusy = false;
+        updateProfilePictureControls();
+    }
+});
+
+profilePictureRemove.addEventListener("click", async function () {
+    if (!hasSavedProfilePicture || profilePictureBusy) {
+        return;
+    }
+
+    const token = getToken();
+    if (!token) {
+        showProfilePictureStatus("Please log in to remove your profile picture.");
+        loginPrompt.hidden = false;
+        return;
+    }
+
+    profilePictureBusy = true;
+    updateProfilePictureControls();
+    showProfilePictureStatus("Removing profile picture...");
+    try {
+        const response = await fetch(PROFILE_PICTURE_API_URL, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!response.ok) {
+            if (handleUnauthorized(response)) {
+                showProfilePictureStatus("Your session has expired. Please log in again.");
+                return;
+            }
+            let data = {};
+            try {
+                data = await response.json();
+            } catch (error) {
+                data = {};
+            }
+            showProfilePictureStatus(data.message || "Unable to remove your profile picture.");
+            return;
+        }
+
+        clearPendingProfilePicture();
+        revokeProfilePictureUrl(savedProfilePictureUrl);
+        savedProfilePictureUrl = null;
+        hasSavedProfilePicture = false;
+        showProfilePicture(null);
+        showProfilePictureStatus("Profile picture removed. Your initials are shown.");
+    } catch (error) {
+        showProfilePictureStatus("Unable to connect to the server. Your picture was kept.");
+    } finally {
+        profilePictureBusy = false;
+        updateProfilePictureControls();
+    }
+});
+
+profilePictureImage.addEventListener("error", function () {
+    showProfilePicture(null);
+    showProfilePictureStatus("Unable to display this picture. Your initials are shown.");
+});
 
 function updateSummaryCount() {
     summaryCount.textContent = String(summaryInput.value.length);
@@ -720,7 +1009,7 @@ async function initProfilePage() {
         return;
     }
 
-    await loadProfile();
+    await Promise.all([loadProfile(), loadProfilePicture()]);
     if (user.role !== "recruiter") {
         loadProfileResumes();
         loadInterviewInvitations();
