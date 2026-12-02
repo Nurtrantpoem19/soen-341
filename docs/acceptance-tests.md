@@ -162,7 +162,7 @@ Given user B knows the ID of user A's resume,
 When user B requests `GET /api/resumes/:id/download` for it,
 Then the request is refused (`404`) and no file content is returned.
 
-Status: AT-9.4 automated in `test/database.test.js`. AT-9.3 is manual.
+Status: AT-9.3 download error handling automated in `test/auth-profile-resumes.test.js` and AT-9.4 automated in `test/database.test.js`. Inline preview (#90) is not implemented.
 
 ## Story 10 (#12): Resume Deletion and Replacement
 

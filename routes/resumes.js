@@ -180,8 +180,24 @@ function registerResumeRoutes(app, pool, authenticateUser) {
       }
 
       const resume = result.rows[0];
+      try {
+        await fsPromises.access(resume.storage_path, fs.constants.R_OK);
+      } catch (accessError) {
+        if (accessError.code === 'ENOENT') {
+          return res.status(404).json({
+            message: 'This resume file is no longer available. Please upload it again.'
+          });
+        }
+        throw accessError;
+      }
+
       res.download(resume.storage_path, resume.original_name, error => {
         if (error && !res.headersSent) {
+          if (error.code === 'ENOENT') {
+            return res.status(404).json({
+              message: 'This resume file is no longer available. Please upload it again.'
+            });
+          }
           next(error);
         }
       });

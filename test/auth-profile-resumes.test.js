@@ -248,3 +248,106 @@ test('acceptance: auth logout revocation, recruiter/seeker profiles, DOCX upload
 
   await assert.rejects(fsPromises.access(storagePath));
 });
+
+test('acceptance (AT-9.3): downloading a resume whose stored file is missing returns 404 and allows re-upload', async t => {
+  const pool = await createTestPool();
+  await migrate(pool);
+
+  const server = createApp(pool).listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const createdUserIds = [];
+  const uploadedPaths = [];
+
+  t.after(async () => {
+    try {
+      if (server.listening) {
+        await new Promise(resolve => server.close(resolve));
+      }
+      for (const filePath of uploadedPaths) {
+        await fsPromises.unlink(filePath).catch(err => {
+          if (err.code !== 'ENOENT') throw err;
+        });
+      }
+      for (const userId of createdUserIds) {
+        await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+      }
+    } finally {
+      await pool.end();
+    }
+  });
+
+  const email = `missing-file-${Date.now()}@example.com`;
+  const registerRes = await fetch(base + '/api/auth/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: 'Password123!' })
+  });
+  assert.equal(registerRes.status, 201);
+  const registered = await registerRes.json();
+  createdUserIds.push(registered.user.id);
+
+  const loginRes = await fetch(base + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: 'Password123!' })
+  });
+  assert.equal(loginRes.status, 200);
+  const { token } = await loginRes.json();
+
+  const docxBuffer = await createValidDocxBuffer();
+  const uploadForm = new FormData();
+  uploadForm.append(
+    'resume',
+    new Blob([docxBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    }),
+    'missing-test.docx'
+  );
+  const uploadRes = await fetch(base + '/api/resumes', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: uploadForm
+  });
+  assert.equal(uploadRes.status, 201);
+  const { resume } = await uploadRes.json();
+
+  const row = await pool.query('SELECT storage_path FROM resumes WHERE id = $1', [resume.id]);
+  const originalPath = row.rows[0].storage_path;
+  uploadedPaths.push(originalPath);
+
+  // Simulate the stored file being removed from disk while the DB record remains
+  await fsPromises.unlink(originalPath);
+
+  const downloadRes = await fetch(base + `/api/resumes/${resume.id}/download`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(downloadRes.status, 404);
+  assert.equal(downloadRes.headers.get('content-disposition'), null);
+  const downloadBody = await downloadRes.json();
+  assert.match(downloadBody.message, /no longer available/i);
+
+  // User can still replace the missing file and download the new one
+  const replaceForm = new FormData();
+  replaceForm.append(
+    'resume',
+    new Blob([docxBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    }),
+    'reuploaded.docx'
+  );
+  const replaceRes = await fetch(base + `/api/resumes/${resume.id}`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}` },
+    body: replaceForm
+  });
+  assert.equal(replaceRes.status, 200);
+
+  const updatedRow = await pool.query('SELECT storage_path FROM resumes WHERE id = $1', [resume.id]);
+  uploadedPaths.push(updatedRow.rows[0].storage_path);
+
+  const retryDownload = await fetch(base + `/api/resumes/${resume.id}/download`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  assert.equal(retryDownload.status, 200);
+});
