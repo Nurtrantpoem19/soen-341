@@ -6,6 +6,7 @@ const { createPool } = require('./db');
 const { createAuthenticateUser } = require('./middleware/auth');
 const { registerAuthRoutes } = require('./routes/auth');
 const { registerProfileRoutes } = require('./routes/profile');
+const { registerProfilePictureRoutes } = require('./routes/profile-pictures');
 const { registerResumeRoutes } = require('./routes/resumes');
 const { registerJobRoutes } = require('./routes/jobs');
 const { registerApplicationRoutes } = require('./routes/applications');
@@ -51,6 +52,7 @@ function createApp(pool, { resumeFeedback = createResumeFeedbackService() } = {}
 
   registerAuthRoutes(app, pool, authenticateUser);
   registerProfileRoutes(app, pool, authenticateUser);
+  registerProfilePictureRoutes(app, pool, authenticateUser);
   registerResumeRoutes(app, pool, authenticateUser);
   registerJobRoutes(app, pool);
   registerApplicationAnalytics(app, pool, authenticateUser);

@@ -10,7 +10,7 @@
     "db:migrate": "node --env-file=.env scripts/migrate.js",
     "lint": "eslint .",
     "test": "node --test --test-concurrency=1",
-    "test:frontend": "node --test test/analytics-frontend.test.js test/profile-interviews.test.js"
+    "test:frontend": "node --test test/analytics-frontend.test.js test/profile-interviews.test.js test/profile-picture-ui.test.js"
   },
   "repository": {
     "type": "git",
@@ -32,7 +32,8 @@
     "jsonwebtoken": "^9.0.3",
     "jszip": "^3.10.2",
     "multer": "^2.5.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
