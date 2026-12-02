@@ -1,5 +1,4 @@
 const { FeedbackError } = require('../services/resume-feedback');
-const { fetchPublicText, PublicFetchError } = require('../services/public-fetch');
 const { createRateLimit } = require('../middleware/rate-limit');
 
 const ERRORS = {
@@ -15,36 +14,7 @@ const readId = value => {
   const id = typeof value === 'number' ? value : (typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN);
   return Number.isSafeInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 };
-// Loopback, private, link-local (cloud metadata) and unspecified addresses are never fetched.
-const PRIVATE_HOST = /^(localhost|127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1?\]|\[f[cd])/i;
 const countWords = text => text.trim().split(/\s+/).filter(Boolean).length;
-
-async function getPostingText(body) {
-  if (typeof body.description === 'string' && body.description.trim()) return body.description.trim();
-  if (typeof body.url !== 'string' || !body.url.trim()) return '';
-  let url;
-  try { url = new URL(body.url); } catch { throw Object.assign(new Error('Enter a valid job posting URL.'), { status: 400 }); }
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || PRIVATE_HOST.test(url.hostname)) {
-    throw Object.assign(new Error('Enter a public HTTP or HTTPS job posting URL.'), { status: 400 });
-  }
-  let response;
-  try {
-    // fetchPublicText re-checks every resolved IP address, so domains pointing at private addresses are refused too.
-    response = await fetchPublicText(url.href);
-  } catch (error) {
-    if (error instanceof PublicFetchError && error.code === 'private_address') {
-      throw Object.assign(new Error('Enter a public HTTP or HTTPS job posting URL.', { cause: error }), { status: 400 });
-    }
-    throw Object.assign(new Error('Could not load that job posting. Paste its description instead.', { cause: error }), { status: 422 });
-  }
-  if (response.status < 200 || response.status >= 300) throw Object.assign(new Error('Could not load that job posting. Paste its description instead.'), { status: 422 });
-  if (!response.contentType.includes('text/')) throw Object.assign(new Error('That URL did not return readable job posting text. Paste the description instead.'), { status: 422 });
-  const html = response.text;
-  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<\/(p|div|li|h[1-6]|br|tr)>/gi, '\n').replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/\s+/g, ' ').trim();
-}
 
 const HARD = /\b(java|javascript|typescript|python|sql|c\+\+|\.net|react|angular|node(?:\.js)?|aws|azure|gcp|docker|kubernetes|git|html|css|excel|tableau|power bi|machine learning|data analysis|project management|agile|scrum|accounting|salesforce|figma|linux|rest api|api development|testing|cybersecurity)\b/i;
 const SOFT = /\b(communication|teamwork|leadership|collaboration|adaptability|problem.solving|time management|critical thinking|creativity|organization|interpersonal|initiative|attention to detail|customer service|conflict resolution|mentoring|presentation)\b/i;
@@ -58,7 +28,7 @@ function categorize(items) {
 }
 
 function registerResumeMatchingRoutes(app, pool, authenticateUser, resumeFeedback) {
-  // Each match can fetch an external URL and call the AI service, so clients are rate limited.
+  // Each match calls the AI service, so clients are rate limited.
   const matchRateLimit = createRateLimit({ windowMs: 60 * 1000, limit: 20, message: 'Too many match requests. Please wait a minute and try again.' });
   app.post('/api/resume-matches', matchRateLimit, authenticateUser, async (req, res, next) => {
     const startedAt = Date.now();
@@ -66,9 +36,10 @@ function registerResumeMatchingRoutes(app, pool, authenticateUser, resumeFeedbac
     const resumeText = typeof req.body?.resumeText === 'string' ? req.body.resumeText.trim() : '';
     if ((!resumeId && !resumeText) || (resumeId && resumeText)) return res.status(400).json({ message: 'Select a saved resume or provide your profile/resume text.' });
     if (resumeText.length > 100000) return res.status(400).json({ message: 'Resume text must be 100,000 characters or fewer.' });
-    if (req.body?.description && req.body?.url) return res.status(400).json({ message: 'Provide a job description or a URL, not both.' });
+    // The job posting is always pasted text: the server never fetches user-provided URLs (no SSRF surface).
+    if (req.body?.url !== undefined) return res.status(400).json({ message: 'Job posting URLs are not supported. Paste the job description instead.' });
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
     try {
-      const description = await getPostingText(req.body || {});
       if (countWords(description) < 50) return res.status(400).json({ message: 'The job posting is too short. Provide a complete description of at least 50 words.' });
       let resume = null;
       if (resumeId) {
@@ -95,8 +66,6 @@ function registerResumeMatchingRoutes(app, pool, authenticateUser, resumeFeedbac
       const missing = categorize(analysis.feedback.jobMatch.missingSkills);
       res.json({ score: analysis.feedback.jobMatch.score, matched, missing });
     } catch (error) {
-      // Input problems found while reading the posting carry their own HTTP status.
-      if (error.status) return res.status(error.status).json({ message: error.message });
       next(error);
     }
   });

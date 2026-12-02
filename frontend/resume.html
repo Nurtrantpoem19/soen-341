@@ -85,11 +85,10 @@
             <form id="matching-form" class="feedback-form" novalidate>
                 <div class="feedback-fields">
                     <div><label for="matching-resume">Saved resume <span class="optional">(optional)</span></label><select id="matching-resume"><option value="">Choose a saved resume</option></select></div>
-                    <div><label for="matching-url">Job posting URL <span class="optional">(optional)</span></label><input id="matching-url" type="url" placeholder="https://example.com/job" autocomplete="url"></div>
                 </div>
                 <label for="matching-resume-text">Or paste profile/resume text <span class="optional">(optional)</span></label>
                 <textarea id="matching-resume-text" rows="5" maxlength="100000" placeholder="Paste your profile summary, skills, experience, or resume text."></textarea>
-                <label for="matching-description">Or paste the job description</label>
+                <label for="matching-description">Paste the job description</label>
                 <textarea id="matching-description" rows="7" maxlength="20000" placeholder="Paste the complete job posting here (at least 50 words)."></textarea>
                 <p class="feedback-disclosure">Resume content and the posting are sent to Google Gemini to calculate the match. Remove personal details you do not want to share.</p>
                 <p id="matching-status" class="status-message" role="status" aria-live="polite"></p>

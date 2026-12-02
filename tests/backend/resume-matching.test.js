@@ -99,18 +99,15 @@ describe('POST /api/resume-matches', () => {
     assert.match(body.message, /100,000 characters/);
   });
 
-  test('rejects a request that sends both a URL and a description', async t => {
+  test('job posting URLs are refused without any outbound request (no SSRF surface)', async t => {
     const app = await startApp(t);
-    const { status } = await app.post({ resumeText: 'x', description: longDescription, url: 'https://example.com/job' });
-    assert.equal(status, 400);
-  });
-
-  test('refuses private, local and malformed job URLs (SSRF protection)', async t => {
-    const app = await startApp(t);
-    for (const url of ['http://localhost:3000/api', 'http://127.0.0.1/admin', 'http://192.168.1.10/', 'http://169.254.169.254/latest/meta-data', 'http://0.0.0.0/', 'http://[::1]/', 'ftp://example.com/job', 'https://user:pass@example.com/', 'not a url']) {
-      const { status } = await app.post({ resumeText: 'x', url });
+    for (const url of ['https://example.com/job', 'http://169.254.169.254/latest/meta-data', 'http://localhost:3000/api']) {
+      const { status, body } = await app.post({ resumeText: 'x', url });
       assert.equal(status, 400, url);
+      assert.match(body.message, /Paste the job description instead/);
     }
+    const withDescription = await app.post({ resumeText: 'x', description: longDescription, url: 'https://example.com/job' });
+    assert.equal(withDescription.status, 400);
     assert.equal(app.analyses.length, 0);
   });
 
@@ -136,13 +133,6 @@ describe('POST /api/resume-matches', () => {
       assert.equal(status, expected, code);
       assert.doesNotMatch(body.message, /details/, 'internal details are not leaked');
     }
-  });
-
-  test('an unreachable job URL asks the user to paste the description instead', async t => {
-    const app = await startApp(t);
-    const { status, body } = await app.post({ resumeText: 'x', url: 'http://unreachable.invalid/job' });
-    assert.equal(status, 422);
-    assert.match(body.message, /Paste its description instead/);
   });
 
   test('match requests are rate limited to 20 per minute per client', async t => {

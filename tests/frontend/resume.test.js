@@ -300,12 +300,14 @@ describe('AI job compatibility panel (resume-matching.js)', () => {
     assert.equal(page.calls.filter(call => call.url.includes('resume-matches')).length, 0);
   });
 
-  test('requires exactly one job source: a URL or a pasted description', async t => {
+  test('requires a pasted job description; there is no URL field', async t => {
     const page = resumePage(t);
     await flush(8);
+    assert.equal(page.$('#matching-url'), null);
     page.change('#matching-resume', '5');
     page.submit('#matching-form');
-    assert.equal(page.text('#matching-status'), 'Provide a job posting URL or paste its description.');
+    assert.equal(page.text('#matching-status'), 'Paste the job description to compare with your resume.');
+    assert.equal(page.calls.filter(call => call.url.includes('resume-matches')).length, 0);
   });
 
   test('AT-21.3: Given a pasted job description, when matching, then the pasted text is sent with the saved resume', async t => {
@@ -323,7 +325,7 @@ describe('AI job compatibility panel (resume-matching.js)', () => {
     const page = resumePage(t, { fetch: resumeApi({ overrides: { [`POST ${API}/resume-matches`]: () => jsonResponse(matchResult) } }) });
     await flush(8);
     page.setValue('#matching-resume-text', 'Python developer who loves teamwork');
-    page.setValue('#matching-url', 'https://example.com/job');
+    page.setValue('#matching-description', 'Python developer with SQL and teamwork.');
     page.submit('#matching-form');
     await flush();
     assert.equal(page.text('#compatibility-score'), '74');
