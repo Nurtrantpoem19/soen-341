@@ -10,8 +10,7 @@
     "db:migrate": "node --env-file=.env scripts/migrate.js",
     "lint": "eslint .",
     "test": "node --test --test-concurrency=1",
-    "test:frontend": "node --test test/analytics-frontend.test.js test/notifications-ui.test.js",
-    "test:lifecycle": "node --test test/application-lifecycle.test.js"
+    "test:frontend": "node --test test/analytics-frontend.test.js test/profile-interviews.test.js"
   },
   "repository": {
     "type": "git",
