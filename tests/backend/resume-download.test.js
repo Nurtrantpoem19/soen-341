@@ -56,3 +56,13 @@ test('an invalid resume id is rejected with 400', async t => {
   assert.equal(response.status, 400);
   assert.equal(queries.length, 0);
 });
+
+test('resume routes are rate limited per client', async t => {
+  const { base } = await start(t, []);
+  const statuses = [];
+  for (let i = 0; i < 121; i += 1) statuses.push((await fetch(`${base}/api/resumes/3/download`)).status);
+  assert.equal(statuses.slice(0, 120).every(status => status === 404), true);
+  const limited = await fetch(`${base}/api/resumes/3/download`);
+  assert.equal(limited.status, 429);
+  assert.match((await limited.json()).message, /Too many requests/);
+});

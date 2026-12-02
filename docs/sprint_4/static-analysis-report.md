@@ -91,6 +91,13 @@ The first CodeQL run (new `codeql.yml` workflow) reported 2 alerts, which were f
 | [#1 Server-side request forgery](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/1) | `backend/routes/resume-matching.js` | Security vulnerability | The hostname regex could be bypassed by a public domain that resolves to a private address. URL fetching moved to `backend/services/public-fetch.js`, which checks every resolved IP address in the socket `lookup` hook (so DNS rebinding is also blocked), checks IP literals directly (`http://2130706433/`, `http://[::ffff:7f00:1]/`), does not follow redirects, and caps the body at 1 MB. Covered by `tests/backend/public-fetch.test.js`. |
 | [#2 Incomplete string escaping](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/2) | `scripts/lint-report.js` | Bug | Markdown table cells now escape backslashes as well as `\|` (`replace(/[\\|]/g, '\\$&')`). |
 
+The second CodeQL run reported two more alerts:
+
+| Alert | File | Category | Resolution |
+| --- | --- | --- | --- |
+| [#3 Missing rate limiting](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/3) | `backend/routes/resumes.js` | Security (denial of service) | Added `express-rate-limit` through `backend/middleware/rate-limit.js`: 120 requests per minute per client on every resume route (they read and write files), and 20 per minute on `POST /api/resume-matches` (external fetch + AI call). Tests check the `429` response. |
+| [#4 Server-side request forgery](https://github.com/Nurtrantpoem19/soen-341/security/code-scanning/4) | `backend/services/public-fetch.js` | Accepted risk (pending team decision) | The feature's purpose is to fetch a URL the user gives, so the request URL is always user-controlled and CodeQL keeps reporting it. It is mitigated by the IP checks above plus rate limiting; the alert should be dismissed as "won't fix / mitigated" in Code Scanning if the team keeps URL import. |
+
 A reviewer also noted that `res.download` sets an attachment header before opening the file; `backend/routes/resumes.js` now checks the file exists first (AT-9.3), and the test asserts no `Content-Disposition` header on the 404.
 
 ## Verification

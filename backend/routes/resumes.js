@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const fsPromises = require('node:fs/promises');
 const crypto = require('node:crypto');
 const JSZip = require('jszip');
+const { createRateLimit } = require('../middleware/rate-limit');
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const MISSING_FILE_MESSAGE = 'This resume file is no longer available. Please upload it again.';
@@ -103,7 +104,10 @@ function parseResumeId(raw) {
 }
 
 function registerResumeRoutes(app, pool, authenticateUser) {
-  app.post('/api/resumes', authenticateUser, uploadResume.single('resume'), async (req, res, next) => {
+  // Resume routes read and write files on disk, so each client is rate limited.
+  const resumeRateLimit = createRateLimit({ windowMs: 60 * 1000, limit: 120 });
+
+  app.post('/api/resumes', resumeRateLimit, authenticateUser, uploadResume.single('resume'), async (req, res, next) => {
     if (!req.file) {
       return res.status(400).json({ message: 'Please upload a PDF or DOCX resume.' });
     }
@@ -146,7 +150,7 @@ function registerResumeRoutes(app, pool, authenticateUser) {
     }
   });
 
-  app.get('/api/resumes', authenticateUser, async (req, res, next) => {
+  app.get('/api/resumes', resumeRateLimit, authenticateUser, async (req, res, next) => {
     try {
       const result = await pool.query(
         `SELECT id, original_name, file_size, mime_type, uploaded_at
@@ -162,7 +166,7 @@ function registerResumeRoutes(app, pool, authenticateUser) {
     }
   });
 
-  app.get('/api/resumes/:id/download', authenticateUser, async (req, res, next) => {
+  app.get('/api/resumes/:id/download', resumeRateLimit, authenticateUser, async (req, res, next) => {
     const resumeId = parseResumeId(req.params.id);
     if (!resumeId) {
       return res.status(400).json({ message: 'Invalid resume ID.' });
@@ -203,7 +207,7 @@ function registerResumeRoutes(app, pool, authenticateUser) {
     }
   });
 
-  app.put('/api/resumes/:id', authenticateUser, uploadResume.single('resume'), async (req, res, next) => {
+  app.put('/api/resumes/:id', resumeRateLimit, authenticateUser, uploadResume.single('resume'), async (req, res, next) => {
     const resumeId = parseResumeId(req.params.id);
 
     if (!req.file) {
@@ -279,7 +283,7 @@ function registerResumeRoutes(app, pool, authenticateUser) {
     }
   });
 
-  app.delete('/api/resumes/:id', authenticateUser, async (req, res, next) => {
+  app.delete('/api/resumes/:id', resumeRateLimit, authenticateUser, async (req, res, next) => {
     const resumeId = parseResumeId(req.params.id);
     if (!resumeId) {
       return res.status(400).json({ message: 'Invalid resume ID.' });

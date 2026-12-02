@@ -1,5 +1,6 @@
 const { FeedbackError } = require('../services/resume-feedback');
 const { fetchPublicText, PublicFetchError } = require('../services/public-fetch');
+const { createRateLimit } = require('../middleware/rate-limit');
 
 const ERRORS = {
   refused: [422, 'The matcher could not analyze this resume. Try a different file.'],
@@ -57,7 +58,9 @@ function categorize(items) {
 }
 
 function registerResumeMatchingRoutes(app, pool, authenticateUser, resumeFeedback) {
-  app.post('/api/resume-matches', authenticateUser, async (req, res, next) => {
+  // Each match can fetch an external URL and call the AI service, so clients are rate limited.
+  const matchRateLimit = createRateLimit({ windowMs: 60 * 1000, limit: 20, message: 'Too many match requests. Please wait a minute and try again.' });
+  app.post('/api/resume-matches', matchRateLimit, authenticateUser, async (req, res, next) => {
     const startedAt = Date.now();
     const resumeId = req.body?.resumeId ? readId(req.body.resumeId) : null;
     const resumeText = typeof req.body?.resumeText === 'string' ? req.body.resumeText.trim() : '';

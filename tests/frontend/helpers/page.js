@@ -163,6 +163,13 @@ function loadPage(t, options) {
   };
 }
 
+// Runs a frontend script (path relative to frontend/) inside an existing jsdom instance created with
+// runScripts: 'outside-only'. Unlike window.eval, the real file name is kept, so coverage is reported for it.
+function runFrontendScript(dom, script) {
+  const filename = path.join(FRONTEND_DIR, script);
+  new vm.Script(fs.readFileSync(filename, 'utf8'), { filename }).runInContext(dom.getInternalVMContext());
+}
+
 // Builds a File-like object; jsdom's File does not let tests choose an arbitrary size.
 function fakeFile(window, name, { type = '', size = 1024 } = {}) {
   const file = new window.File(['x'], name, { type });
@@ -176,4 +183,4 @@ function fakeJwt(expiresInSeconds = 3600) {
   return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: 1, exp: Math.floor(Date.now() / 1000) + expiresInSeconds })}.signature`;
 }
 
-module.exports = { loadPage, flush, jsonResponse, fakeFile, fakeJwt };
+module.exports = { loadPage, runFrontendScript, flush, jsonResponse, fakeFile, fakeJwt };

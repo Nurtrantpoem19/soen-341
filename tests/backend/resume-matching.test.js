@@ -145,6 +145,14 @@ describe('POST /api/resume-matches', () => {
     assert.match(body.message, /Paste its description instead/);
   });
 
+  test('match requests are rate limited to 20 per minute per client', async t => {
+    const app = await startApp(t);
+    for (let i = 0; i < 20; i += 1) assert.equal((await app.post({ resumeText: 'x', description: 'short' })).status, 400);
+    const { status, body } = await app.post({ resumeText: 'x', description: 'short' });
+    assert.equal(status, 429);
+    assert.match(body.message, /Too many match requests/);
+  });
+
   test('unexpected errors are passed to the error handler', async t => {
     const app = await startApp(t, { analyze: () => { throw new Error('boom'); } });
     const { status } = await app.post({ resumeId: 5, description: longDescription });

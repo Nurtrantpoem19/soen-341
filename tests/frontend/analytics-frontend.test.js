@@ -3,13 +3,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { runFrontendScript } = require('./helpers/page');
 const { initializeApplications } = require('../../frontend/js/applications');
 const { createApplicationApi } = require('../../frontend/js/application-api');
 const html = fs.readFileSync(path.join(__dirname, '../../frontend/applications.html'), 'utf8');
 const jobHtml = fs.readFileSync(path.join(__dirname, '../../frontend/job.html'), 'utf8');
 const recruiterHtml = fs.readFileSync(path.join(__dirname, '../../frontend/recruiter.html'), 'utf8');
-const jobDetailsScript = fs.readFileSync(path.join(__dirname, '../../frontend/js/job-details.js'), 'utf8');
-const recruiterScript = fs.readFileSync(path.join(__dirname, '../../frontend/js/recruiter.js'), 'utf8');
 const jobsStyles = fs.readFileSync(path.join(__dirname, '../../frontend/css/jobs.css'), 'utf8');
 const analytics = { total: 4, byStatus: { Applied: 2, 'Under Review': 1, Interview: 1, Offered: 0, Rejected: 0 }, overTime: [{ period: '2026-10-01', count: 1 }, { period: '2026-11-01', count: 3 }] };
 const application = { jobId: 1, jobTitle: '<img src=x onerror=alert(1)>', company: 'Demo company', status: 'Interview', appliedAt: '2026-11-01', updatedAt: '2026-11-02', coverLetter: '<script>bad()</script>' };
@@ -141,7 +140,7 @@ test('recruiter deadline form converts local times to ISO and supports clearing 
     }
     throw new Error(`Unexpected recruiter UI request: ${options.method} ${url}`);
   };
-  window.eval(recruiterScript);
+  runFrontendScript(dom, 'js/recruiter.js');
   await flushTasks();
 
   const deadlineInput = window.document.getElementById('posting-application-deadline');
@@ -230,7 +229,7 @@ function setupJobDetails(t, { token = 'candidate-token', jobDeadline, state, onS
     }
     throw new Error(`Unexpected job-details UI request: ${options.method} ${url}`);
   };
-  window.eval(jobDetailsScript);
+  runFrontendScript(dom, 'js/job-details.js');
   return { window, calls };
 }
 

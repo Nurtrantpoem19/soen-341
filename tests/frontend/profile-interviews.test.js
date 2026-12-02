@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+const { runFrontendScript } = require('./helpers/page');
 
 const profileHtml = fs.readFileSync(path.join(__dirname, '../../frontend/profile.html'), 'utf8');
-const profileScript = fs.readFileSync(path.join(__dirname, '../../frontend/js/profile.js'), 'utf8');
 
 const invitations = [
   {
@@ -69,7 +69,7 @@ function setupProfilePage(t) {
     }
     throw new Error(`Unexpected profile request: ${url}`);
   };
-  window.eval(profileScript);
+  runFrontendScript(dom, 'js/profile.js');
   return window;
 }
 
