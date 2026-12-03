@@ -111,7 +111,7 @@
             (data.jobs || []).forEach(function (job) {
                 jobSelect.append(new Option(job.title + " — " + job.company, job.id));
             });
-        } catch (error) {
+        } catch {
             // Job targeting is optional; a general review still works.
         }
     }

@@ -6,6 +6,8 @@ CareerConnect is a web-based job search and application tracking platform for jo
 
 Repository: [Nurtrantpoem19/soen-341](https://github.com/Nurtrantpoem19/soen-341)
 
+[![CI](https://github.com/Nurtrantpoem19/soen-341/actions/workflows/ci.yml/badge.svg)](https://github.com/Nurtrantpoem19/soen-341/actions/workflows/ci.yml) [![CodeQL](https://github.com/Nurtrantpoem19/soen-341/actions/workflows/codeql.yml/badge.svg)](https://github.com/Nurtrantpoem19/soen-341/actions/workflows/codeql.yml)
+
 ## Identified Problem
 
 Managing job listings, resumes, deadlines, and application updates across different tools makes it difficult for job seekers to stay organized. Recruiters also need a central place to manage postings and review applicants.
@@ -27,25 +29,40 @@ CareerConnect brings job searching, resume management, application tracking, rec
 
 ## Technologies
 
-- **Version control & CI/CD:** Git, GitHub, and GitHub Actions (`lint`, PostgreSQL `test`, and `frontend` jobs).
+- **Version control & CI/CD:** Git, GitHub, and GitHub Actions (static analysis, acceptance traceability, frontend tests, PostgreSQL backend tests, dependency audit, CodeQL).
 - **Frontend:** HTML, CSS, and vanilla JavaScript (`index.html`, `frontend/`).
 - **Backend:** Node.js 22+, Express 5, bcrypt, JWT (`jsonwebtoken`) with server-side token revocation, Multer, JSZip.
 - **Database:** PostgreSQL 17 (`pg`), versioned SQL migrations (`db/migrations/`).
 - **Generative AI:** Google Gemini API (`@google/genai`) for AI resume feedback and job-matching suggestions.
-- **Quality & Testing:** ESLint (`npm run lint`), Node.js test runner (`npm test`, `npm run test:frontend`), `pg-mem`, and `jsdom`.
+- **Quality & Testing:** Node.js test runner with built-in coverage, `jsdom` (frontend unit tests), `pg-mem` (local database), ESLint and CodeQL (static analysis), npm audit.
 
 ## Repository Structure
 
-- `server.js` — Express application setup and public asset serving.
-- `middleware/` — JWT authentication and token revocation middleware.
-- `routes/` — REST API modules (`auth`, `profile`, `resumes`, `jobs`, `applications`, `application-analytics`, `notifications`, `recruiters`, `resume-feedback`, `job-matches`, `resume-matching`).
-- `services/` — Business logic services (`notifications`, `resume-feedback`).
-- `db/` — PostgreSQL pool setup and numbered SQL migrations (`001`–`008`).
-- `frontend/` — HTML pages, stylesheets, and client scripts.
-- `test/` — Unit, integration, acceptance, and jsdom frontend tests.
-- `scripts/` — Migration and local startup helper scripts.
-- `docs/` — Sprint plans, meeting minutes, API docs, and static analysis reports.
-- `AI_Log/` — Individual team member AI usage logs.
+```text
+soen-341/
+├── backend/                 Node.js + Express API
+│   ├── server.js            App setup, static serving, error handling
+│   ├── routes/              REST API modules (auth, profile, resumes, jobs, applications,
+│   │                        analytics, notifications, recruiters, resume feedback, matching)
+│   ├── services/            Business logic (notifications, Gemini resume feedback)
+│   ├── middleware/          JWT authentication and token revocation
+│   └── db/                  PostgreSQL pool, migration runner, numbered SQL migrations
+├── frontend/                HTML pages (index.html is the home page), css/, js/
+├── tests/
+│   ├── backend/             Unit, integration and acceptance tests for the API
+│   └── frontend/            jsdom unit and acceptance tests for every page script (+ helpers/)
+├── scripts/                 Dev tooling: migrations, local start, lint report, acceptance checks
+├── docs/                    Documentation (see docs/README.md)
+│   ├── testing/             Acceptance tests, traceability matrix, testing strategy
+│   ├── ai-features/         AI feature validation (purpose, prompts, limits, privacy, failures)
+│   ├── architecture/        Database design
+│   ├── process/             Team workflow and branching
+│   └── sprint_1 … sprint_4/ Plans, meeting minutes, feature notes, static analysis reports
+├── AI_Log/                  Individual AI usage logs (one folder per team member) and team log
+├── .github/                 CI and CodeQL workflows, Dependabot, PR and issue templates
+├── compose.yaml             Local PostgreSQL 17
+└── eslint.config.js         Static analysis rules
+```
 
 ## Setup Instructions
 
@@ -70,17 +87,41 @@ npm run db:migrate
 npm start
 ```
 
-Open `http://localhost:3000/` for the web app and check `http://localhost:3000/api/health`.
+Open `http://localhost:3000/` for the web app (it redirects to `frontend/index.html`) and check `http://localhost:3000/api/health`.
 
 ## Testing & Static Analysis
 
 ```bash
-npm run lint           # ESLint static analysis across backend, frontend, and tests
-npm test               # Full unit, integration, acceptance, and frontend test suite
-npm run test:frontend  # Dashboard jsdom frontend acceptance tests only
+npm run lint             # ESLint static analysis (fails on any error or warning)
+npm run lint:report      # ESLint + JSON, Markdown and SARIF reports in reports/
+npm test                 # All backend and frontend tests
+npm run test:backend     # Backend unit, integration and acceptance tests
+npm run test:frontend    # Frontend (jsdom) unit and acceptance tests
+npm run test:coverage    # All tests with a coverage table and coverage/lcov.info
+npm run acceptance:check # Every acceptance test is traced to existing tests
+npm run check            # lint + acceptance:check + test (same gates as CI)
 ```
 
-Locally, `npm test` runs against `pg-mem` unless `TEST_DATABASE_URL` is set. GitHub Actions CI runs `npm run lint`, `npm test` against a PostgreSQL 17 container, and `npm run test:frontend` on every push and pull request.
+Locally, backend tests use `pg-mem` unless `TEST_DATABASE_URL` points to PostgreSQL.
+
+- **Testing strategy:** [docs/testing/testing-strategy.md](docs/testing/testing-strategy.md)
+- **Acceptance tests:** [docs/testing/acceptance-tests.md](docs/testing/acceptance-tests.md), tracked in the [traceability matrix](docs/testing/traceability-matrix.md)
+- **Static analysis report:** [docs/sprint_4/static-analysis-report.md](docs/sprint_4/static-analysis-report.md)
+
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `main`:
+
+| Job | What it does |
+| --- | --- |
+| Static analysis (ESLint) | Lints everything with zero warnings allowed, uploads the report as an artifact and to GitHub code scanning |
+| Acceptance test traceability | Checks the traceability matrix against the acceptance tests and test files |
+| Frontend unit tests | Node 22 and 24, with coverage gates (85% lines, 75% branches, 85% functions) |
+| Backend tests with PostgreSQL | Against a PostgreSQL 17 service container, Node 22 and 24, same coverage gates |
+| Dependency audit | `npm audit` fails on high or critical vulnerabilities |
+| CI passed | Single status check to require in branch protection |
+
+[`.github/workflows/codeql.yml`](.github/workflows/codeql.yml) runs GitHub CodeQL security analysis on `main`, pull requests and weekly.
 
 ## Implemented Features
 
@@ -90,4 +131,4 @@ Locally, `npm test` runs against `pg-mem` unless `TEST_DATABASE_URL` is set. Git
 - Job application submission, status lifecycle tracking (`Applied`, `Under Review`, `Interview`, `Offered`, `Rejected`), and application history & analytics dashboard.
 - Recruiter dashboard for creating, editing, archiving job postings, reviewing/filtering applicants, updating statuses, and sending interview invitations.
 - In-app notifications center for application submissions, status updates, and interview invitations.
-- AI-powered resume feedback and AI job-matching suggestions via Google Gemini.
+- AI-powered resume feedback and AI job-matching suggestions via Google Gemini ([validation notes](docs/ai-features/README.md)).

@@ -21,7 +21,7 @@ function isExpiredTokenHint(token) {
         );
         const payload = JSON.parse(atob(paddedPayload));
         return !Number.isFinite(payload.exp) || Date.now() >= payload.exp * 1000;
-    } catch (error) {
+    } catch {
         return true;
     }
 }
@@ -59,7 +59,7 @@ document.querySelectorAll("[data-logout]").forEach(function (button) {
                         Authorization: `Bearer ${token}`
                     }
                 });
-            } catch (error) {
+            } catch {
                 // Still clear the local session if the server cannot be reached.
             }
         }

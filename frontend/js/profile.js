@@ -169,7 +169,7 @@ async function loadProfilePicture() {
             let data = {};
             try {
                 data = await response.json();
-            } catch (error) {
+            } catch {
                 data = {};
             }
             showProfilePictureStatus(data.message || "Unable to load your profile picture.");
@@ -192,7 +192,7 @@ async function loadProfilePicture() {
         }
         updateProfilePictureControls();
         return true;
-    } catch (error) {
+    } catch {
         showProfilePictureStatus("Unable to load your profile picture. Please try again.");
         return false;
     } finally {
@@ -240,7 +240,7 @@ profilePictureFile.addEventListener("change", function () {
         showProfilePicture(pendingProfilePictureUrl);
         showProfilePictureStatus("Preview selected. Save to update your profile picture.");
         updateProfilePictureControls();
-    } catch (error) {
+    } catch {
         selectedProfilePicture = null;
         pendingProfilePictureUrl = null;
         profilePictureFile.value = "";
@@ -291,7 +291,7 @@ profilePictureSave.addEventListener("click", async function () {
             let data = {};
             try {
                 data = await response.json();
-            } catch (error) {
+            } catch {
                 data = {};
             }
             clearPendingProfilePicture();
@@ -308,7 +308,7 @@ profilePictureSave.addEventListener("click", async function () {
         hasSavedProfilePicture = true;
         showProfilePicture(savedProfilePictureUrl);
         showProfilePictureStatus("Profile picture saved.");
-    } catch (error) {
+    } catch {
         clearPendingProfilePicture();
         showProfilePictureStatus("Unable to connect to the server. Your existing picture was kept.");
     } finally {
@@ -345,7 +345,7 @@ profilePictureRemove.addEventListener("click", async function () {
             let data = {};
             try {
                 data = await response.json();
-            } catch (error) {
+            } catch {
                 data = {};
             }
             showProfilePictureStatus(data.message || "Unable to remove your profile picture.");
@@ -358,7 +358,7 @@ profilePictureRemove.addEventListener("click", async function () {
         hasSavedProfilePicture = false;
         showProfilePicture(null);
         showProfilePictureStatus("Profile picture removed. Your initials are shown.");
-    } catch (error) {
+    } catch {
         showProfilePictureStatus("Unable to connect to the server. Your picture was kept.");
     } finally {
         profilePictureBusy = false;
@@ -477,7 +477,7 @@ async function loadAccount() {
         const data = await response.json();
         applyRoleLayout(data.user.role, data.user.email);
         return data.user;
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
         return null;
     }
@@ -517,7 +517,7 @@ async function loadProfile() {
 
         profileExists = true;
         fillForm(data.profile);
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
     }
 }
@@ -556,7 +556,7 @@ async function downloadProfileResume(resume, button) {
         window.setTimeout(function () {
             URL.revokeObjectURL(fileUrl);
         }, 1000);
-    } catch (error) {
+    } catch {
         showMessage("Unable to download resume. Please try again.");
     } finally {
         button.textContent = "Download";
@@ -625,7 +625,7 @@ async function loadProfileResumes() {
         status.textContent = resumes.length
             ? ""
             : "You have not uploaded a resume yet.";
-    } catch (error) {
+    } catch {
         status.textContent = "Unable to connect to the server. Please try again.";
     }
 }
@@ -751,7 +751,7 @@ function renderInterviewInvitation(record, isUpcoming) {
             if (meetingUrl.protocol === "https:" && !meetingUrl.username && !meetingUrl.password) {
                 safeMeetingUrl = meetingUrl.href;
             }
-        } catch (error) {
+        } catch {
             safeMeetingUrl = null;
         }
         if (safeMeetingUrl) {
@@ -879,7 +879,7 @@ async function loadInterviewInvitations() {
         status.textContent = invitations.length
             ? ""
             : "You have no interview invitations yet.";
-    } catch (error) {
+    } catch {
         status.textContent = "Unable to connect to the server. Please try again.";
     }
 }
@@ -913,7 +913,7 @@ logoutButton.addEventListener("click", async function () {
                 method: "POST",
                 headers: { Authorization: `Bearer ${token}` }
             });
-        } catch (error) {
+        } catch {
             // Still clear local session if request fails.
         }
     }
@@ -995,7 +995,7 @@ profileForm.addEventListener("submit", async function (event) {
         profileExists = true;
         fillForm(data.profile);
         showMessage("Profile saved successfully.", true);
-    } catch (error) {
+    } catch {
         showMessage("Unable to connect to the server. Please try again.");
     } finally {
         profileButton.textContent = "Save Profile";

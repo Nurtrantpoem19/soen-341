@@ -168,7 +168,7 @@ async function searchJobs() {
 
         const hasSearchFilters = Boolean(filters.q || filters.location || filters.category || filters.type);
         renderJobs(data.jobs, hasSearchFilters);
-    } catch (error) {
+    } catch {
         if (searchNumber !== latestSearch) {
             return;
         }
@@ -192,7 +192,7 @@ async function loadFilterOptions() {
         const data = await response.json();
         addOptions(categorySelect, data.categories);
         addOptions(typeSelect, data.employmentTypes);
-    } catch (error) {
+    } catch {
         // The search itself reports connection problems.
     }
 }

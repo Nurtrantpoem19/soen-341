@@ -217,7 +217,7 @@ async function loadDeadlineReminderState(job, message = "") {
         } else {
             setDeadlineReminderStatus("");
         }
-    } catch (error) {
+    } catch {
         setDeadlineReminderStatus("Unable to connect to the server. Please try again.");
     }
 }
@@ -299,7 +299,7 @@ async function loadMatchData(jobId) {
         if (matchResponse.ok) {
             renderMatch(await matchResponse.json());
         }
-    } catch (error) {
+    } catch {
         setMatchStatus("Unable to load your resume or previous match.");
     }
 }
@@ -327,7 +327,7 @@ async function loadJob() {
         }
 
         renderJob(data.job);
-    } catch (error) {
+    } catch {
         showError("Unable to connect to the server. Please try again.");
     }
 }
@@ -338,7 +338,7 @@ try {
     if (referrer.origin === window.location.origin && referrer.pathname.endsWith("/jobs.html")) {
         backLink.href = `jobs.html${referrer.search}`;
     }
-} catch (error) {
+} catch {
     // No referrer: keep the default link to job search.
 }
 
@@ -378,7 +378,7 @@ matchForm.addEventListener("submit", async function (event) {
         }
         setMatchStatus("Match complete.", "success");
         renderMatch(data);
-    } catch (error) {
+    } catch {
         setMatchStatus("Unable to connect to the AI matcher. Please try again.");
     } finally {
         matchButton.disabled = false;

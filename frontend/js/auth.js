@@ -34,8 +34,12 @@ loginForm.addEventListener("submit", function (event) {
         headers: {
             "Content-Type": "application/json"
         },
-        body: JSON.stringify({ email: email, password: password })
+        body: JSON.stringify({ email, password })
     })
+        .catch(function (error) {
+            // A rejected fetch means the request never reached the server.
+            throw new Error("Unable to connect to the server. Please try again.", { cause: error });
+        })
         .then(async function (response) {
             const data = await response.json();
 
@@ -51,7 +55,7 @@ loginForm.addEventListener("submit", function (event) {
             // The role only decides which pages are shown; the backend checks it again on every recruiter request.
             const isRecruiter = Boolean(data.user) && data.user.role === "recruiter";
             sessionStorage.setItem("careerconnect_role", isRecruiter ? "recruiter" : "job_seeker");
-            window.location.href = isRecruiter ? "recruiter.html" : "../index.html";
+            window.location.href = isRecruiter ? "recruiter.html" : "index.html";
         })
         .catch(function (error) {
             errorMessage.textContent =

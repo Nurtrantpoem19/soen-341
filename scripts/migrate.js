@@ -1,5 +1,5 @@
-const { createPool } = require('../db');
-const { migrate } = require('../db/migrate');
+const { createPool } = require('../backend/db');
+const { migrate } = require('../backend/db/migrate');
 (async () => {
   const pool = createPool();
   try { await migrate(pool); console.log('Database migrations applied.'); }

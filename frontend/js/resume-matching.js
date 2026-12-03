@@ -4,7 +4,6 @@
     const form = document.getElementById("matching-form");
     if (!form) return;
     const resume = document.getElementById("matching-resume");
-    const url = document.getElementById("matching-url");
     const description = document.getElementById("matching-description");
     const resumeText = document.getElementById("matching-resume-text");
     const button = document.getElementById("matching-button");
@@ -55,10 +54,9 @@
         if (!token) { status.textContent = "Please log in to analyze a resume."; return; }
         const pastedResume = resumeText.value.trim();
         if (Boolean(resume.value) === Boolean(pastedResume)) { status.textContent = "Select a saved resume or paste your profile/resume text."; return; }
-        const postingUrl = url.value.trim();
         const postingText = description.value.trim();
-        if (Boolean(postingUrl) === Boolean(postingText)) {
-            status.textContent = "Provide a job posting URL or paste its description.";
+        if (!postingText) {
+            status.textContent = "Paste the job description to compare with your resume.";
             return;
         }
         button.disabled = true;
@@ -70,7 +68,7 @@
             const response = await fetch(API, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-                body: JSON.stringify({ ...(resume.value ? { resumeId: resume.value } : { resumeText: pastedResume }), ...(postingUrl ? { url: postingUrl } : { description: postingText }) })
+                body: JSON.stringify({ ...(resume.value ? { resumeId: resume.value } : { resumeText: pastedResume }), description: postingText })
             });
             const data = await response.json();
             if (response.status === 401) {

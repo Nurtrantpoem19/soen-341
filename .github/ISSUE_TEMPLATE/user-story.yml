@@ -1,0 +1,38 @@
+name: User story
+description: A user story with XP acceptance tests
+title: "User Story #<n>: "
+labels: ["user story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      placeholder: As a <role>, I want <goal> so that <benefit>.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance tests (Given / When / Then)
+      description: Add them to docs/testing/acceptance-tests.md with IDs (AT-<story>.<n>) and to the traceability matrix.
+      value: |
+        **AT-<story>.1: <title>**
+        Given ...,
+        When ...,
+        Then ...
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      value: |
+        - [ ] Backend
+        - [ ] Frontend
+        - [ ] Unit tests
+        - [ ] Acceptance tests automated and traced
+  - type: dropdown
+    id: points
+    attributes:
+      label: Story points
+      options: ["1", "2", "3", "5", "8", "13"]

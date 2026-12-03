@@ -197,7 +197,7 @@ postingForm.addEventListener("submit", async function (event) {
     }
     postingSave.disabled = true;
     try {
-        await api(editingId ? "/jobs/" + editingId : "/jobs", { method: editingId ? "PUT" : "POST", body: body });
+        await api(editingId ? "/jobs/" + editingId : "/jobs", { method: editingId ? "PUT" : "POST", body });
         dialog.close();
         if (!editingId) view = "active";
         await loadPostings();
