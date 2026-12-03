@@ -41,7 +41,7 @@ jobs:
         run: npm run lint:report
       - name: Upload ESLint report artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eslint-report-${{ github.sha }}
           path: reports/
@@ -94,7 +94,7 @@ jobs:
           "tests/frontend/**/*.test.js"
       - name: Upload frontend coverage
         if: always() && matrix.node == 22
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-coverage-${{ github.sha }}
           path: coverage/frontend.lcov
@@ -143,7 +143,7 @@ jobs:
           "tests/backend/**/*.test.js"
       - name: Upload backend coverage
         if: always() && matrix.node == 22
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-coverage-${{ github.sha }}
           path: coverage/backend.lcov
