@@ -177,5 +177,3 @@ not change, because the provider is isolated in `services/resume-feedback.js`.
   already only accepts PDF and DOCX).
 - There is no per-user rate limit yet, so one account could use up the shared
   free-tier quota. Add one before any public deployment.
-- The prompt has not yet been evaluated on a set of real resumes; that is the
-  first Sprint 4 task for this feature.
